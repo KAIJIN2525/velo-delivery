@@ -5,6 +5,7 @@
   },
   "build": {
     "development": {
+      "developmentClient": true,
       "distribution": "internal",
       "ios": {
         "simulator": true
@@ -14,6 +15,7 @@
       }
     },
     "development:device": {
+      "developmentClient": true,
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"

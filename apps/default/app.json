@@ -50,6 +50,7 @@
       "favicon": "../../assets/images/icon.png"
     },
     "plugins": [
+      "./plugins/withGradleVersion",
       "expo-router",
       [
         "expo-splash-screen",
