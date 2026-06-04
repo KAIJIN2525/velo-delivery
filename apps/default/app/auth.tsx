@@ -14,6 +14,7 @@ import {
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useOAuthSignIn } from "../hooks/use-oauth-sign-in";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useTheme, type Theme } from "../lib/theme";
 
 type Flow = "signIn" | "signUp";
@@ -121,6 +122,7 @@ export default function AuthScreen() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const t = useTheme();
+  const router = useRouter();
   const styles = useMemo(() => createStyles(t), [t]);
 
   const busy = loading || oauthLoading;
@@ -133,6 +135,7 @@ export default function AuthScreen() {
     setLoading(true);
     try {
       await signIn("password", { email, password, flow });
+      router.replace("/");
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Authentication failed";
       if (flow === "signIn" && msg.includes("Invalid")) {
@@ -149,6 +152,7 @@ export default function AuthScreen() {
     setLoading(true);
     try {
       await signIn("anonymous");
+      router.replace("/");
     } catch (e: unknown) {
       Alert.alert("Error", e instanceof Error ? e.message : "Failed to sign in as guest");
     } finally {
