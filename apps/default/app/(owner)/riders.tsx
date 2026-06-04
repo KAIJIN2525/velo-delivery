@@ -11,8 +11,8 @@ import {
   TextInput,
   Platform,
   Share,
-  ActivityIndicator,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useQuery, useMutation } from "convex/react";
@@ -20,178 +20,248 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
-import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { useTheme, type Theme } from "../../lib/theme";
 
 const PAY_CURRENCIES = ["USD", "GBP", "EUR", "NGN", "GHS", "KES", "ZAR"];
+const CARD_BG_LIGHT = "#F2EDE4";
+
+// Deterministic avatar background colour from rider name
+const AVATAR_COLORS = ["#2D2D2D", "#1A3A2A", "#1A2A3A", "#2A1A3A", "#3A1A1A", "#1A3A3A"];
+function avatarColor(name: string) {
+  const idx = name.charCodeAt(0) % AVATAR_COLORS.length;
+  return AVATAR_COLORS[idx];
+}
+
+function statusConfig(status: string) {
+  if (status === "available") return { label: "ACTIVE NOW", bg: "#EAFAF1", text: "#196F3D", dot: "#22C55E" };
+  if (status === "busy")      return { label: "ON BREAK",   bg: "#FEF9E7", text: "#9A7D0A", dot: "#F59E0B" };
+  return                             { label: "OFFLINE",    bg: "#F4F4F4", text: "#6B7280", dot: "#D1D5DB" };
+}
 
 function createStyles(t: Theme) {
+  const isLight = t.bg === "#FFFFFF";
+  const cardBg = isLight ? CARD_BG_LIGHT : "#1A1A1A";
+
   return StyleSheet.create({
-    wrapper: { flex: 1, flexDirection: "row", backgroundColor: t.bg },
+    root: { flex: 1, backgroundColor: t.bgSecondary },
+    wrapper: { flex: 1, flexDirection: "row" },
     main: { flex: 1, backgroundColor: t.bgSecondary },
-    header: {
+
+    // Top bar
+    topBar: {
+      backgroundColor: "#000000",
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      padding: 20,
+      paddingHorizontal: 20,
       paddingTop: 52,
-      backgroundColor: t.bg,
-      borderBottomWidth: 1,
-      borderBottomColor: t.border,
+      paddingBottom: 16,
     },
-    pageTitle: { fontSize: 22, fontWeight: "800", color: t.text, letterSpacing: -0.5 },
-    pageSubtitle: { fontSize: 13, color: t.textSecondary, marginTop: 2 },
-    addBtn: {
+    topBarLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+    topBarBrand: { color: "#FFFFFF", fontSize: 16, fontWeight: "900", letterSpacing: 1 },
+    topBarRight: { flexDirection: "row", alignItems: "center", gap: 12 },
+    topBarAvatar: {
+      width: 34, height: 34, borderRadius: 17,
+      backgroundColor: "rgba(255,255,255,0.2)",
+      alignItems: "center", justifyContent: "center",
+    },
+
+    // Header
+    pageHeader: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 16, backgroundColor: t.bg },
+    pageTitle: { fontSize: 28, fontWeight: "800", color: t.text, letterSpacing: -0.5 },
+
+    // Search bar
+    searchBar: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
-      backgroundColor: t.text,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-    },
-    addBtnText: { color: t.bg, fontWeight: "700", fontSize: 13 },
-    listContent: { padding: 16, gap: 10 },
-    invitesSection: { marginBottom: 8 },
-    sectionLabel: {
-      fontSize: 11,
-      fontWeight: "700",
-      color: t.textSecondary,
-      letterSpacing: 0.6,
-      marginBottom: 8,
-    },
-    inviteRow: {
-      flexDirection: "row",
-      alignItems: "center",
+      gap: 10,
+      marginHorizontal: 16,
+      marginBottom: 16,
       backgroundColor: t.surface,
       borderRadius: 12,
-      padding: 14,
-      marginBottom: 8,
-      gap: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 13,
       borderWidth: 1,
       borderColor: t.border,
     },
-    inviteCode: { fontSize: 16, fontWeight: "800", letterSpacing: 2, color: t.text },
-    inviteMeta: { fontSize: 12, color: t.textSecondary, marginTop: 2 },
-    inviteActionBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 6,
+    searchInput: { flex: 1, fontSize: 14, color: t.text },
+
+    // Rider card
+    card: {
+      backgroundColor: cardBg,
+      marginHorizontal: 16,
+      marginBottom: 12,
+      borderRadius: 16,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: isLight ? "#E4DDD3" : "#2D2D2D",
+    },
+    cardTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      padding: 16,
+      gap: 14,
+    },
+    avatarWrap: { position: "relative" },
+    avatar: {
+      width: 76, height: 76, borderRadius: 12,
+      alignItems: "center", justifyContent: "center",
+    },
+    avatarInitials: { fontSize: 26, fontWeight: "800", color: "#FFFFFF" },
+    statusDot: {
+      position: "absolute", bottom: 4, left: 4,
+      width: 12, height: 12, borderRadius: 6,
+      borderWidth: 2, borderColor: cardBg,
+    },
+    riderInfo: { flex: 1 },
+    riderName: { fontSize: 18, fontWeight: "800", color: t.text, marginBottom: 3 },
+    riderVehicle: { fontSize: 13, color: t.textSecondary },
+    cardActions: { flexDirection: "row", gap: 10 },
+    actionIcon: {
+      width: 34, height: 34, borderRadius: 8,
+      backgroundColor: isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.08)",
+      alignItems: "center", justifyContent: "center",
+    },
+    cardDivider: {
+      height: 1,
+      backgroundColor: isLight ? "#DDD6CC" : "#2D2D2D",
+      marginHorizontal: 16,
+    },
+    cardBottom: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+    },
+    ratingRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+    ratingValue: { fontSize: 16, fontWeight: "800", color: t.text },
+    ratingCount: { fontSize: 14, color: t.textSecondary },
+    statusBadge: {
       borderRadius: 8,
-      backgroundColor: t.bgTertiary,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+    },
+    statusBadgeText: { fontSize: 11, fontWeight: "800", letterSpacing: 0.3 },
+
+    // Inactive overlay
+    cardInactive: { opacity: 0.45 },
+
+    // Empty state
+    emptyState: { alignItems: "center", paddingVertical: 60 },
+    emptyText: { color: t.textSecondary, fontSize: 14, marginTop: 12, textAlign: "center" },
+
+    // FAB
+    fab: {
+      position: "absolute", bottom: 28, right: 20,
+      width: 52, height: 52, borderRadius: 14,
+      backgroundColor: "#000000",
+      alignItems: "center", justifyContent: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.25,
+      shadowRadius: 8,
+      elevation: 8,
+    },
+
+    // Pending invites section
+    inviteSection: { marginHorizontal: 16, marginBottom: 16 },
+    inviteSectionLabel: {
+      fontSize: 11, fontWeight: "800", color: t.textSecondary,
+      letterSpacing: 0.7, marginBottom: 8,
+    },
+    inviteRow: {
+      flexDirection: "row", alignItems: "center",
+      backgroundColor: t.surface,
+      borderRadius: 12, padding: 14,
+      marginBottom: 8, gap: 8,
+      borderWidth: 1, borderColor: t.border,
+    },
+    inviteCode: { fontSize: 18, fontWeight: "900", letterSpacing: 3, color: t.text },
+    inviteMeta: { fontSize: 12, color: t.textSecondary, marginTop: 1 },
+    inviteActionBtn: {
+      paddingHorizontal: 10, paddingVertical: 6,
+      borderRadius: 8, backgroundColor: t.bgTertiary,
     },
     inviteActionText: { fontSize: 12, fontWeight: "600", color: t.text },
     inviteRevokeBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 8,
-      backgroundColor: t.dangerLight,
+      paddingHorizontal: 10, paddingVertical: 6,
+      borderRadius: 8, backgroundColor: t.dangerLight,
     },
     inviteRevokeText: { fontSize: 12, fontWeight: "600", color: t.danger },
-    card: {
-      backgroundColor: t.surface,
-      borderRadius: 14,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: t.border,
+
+    // Invite modal
+    modalOverlay: {
+      flex: 1, backgroundColor: "rgba(0,0,0,0.6)",
+      justifyContent: "flex-end",
     },
-    cardInactive: { opacity: 0.5 },
-    cardHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
-    avatarCircle: {
-      width: 42,
-      height: 42,
-      borderRadius: 21,
-      backgroundColor: t.bgTertiary,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarText: { fontSize: 17, fontWeight: "800", color: t.text },
-    riderName: { flex: 1, fontSize: 15, fontWeight: "700", color: t.text },
-    riderPhone: { fontSize: 12, color: t.textSecondary, marginTop: 2 },
-    statusPill: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: 100,
-    },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 11, fontWeight: "700" },
-    metaGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginBottom: 14 },
-    metaItem: { minWidth: 70 },
-    metaLabel: { fontSize: 11, color: t.textSecondary, marginBottom: 3, fontWeight: "500" },
-    metaValue: { fontSize: 13, fontWeight: "700", color: t.text },
-    actions: { flexDirection: "row", gap: 8 },
-    actionBtn: { flex: 1, borderRadius: 10, paddingVertical: 9, alignItems: "center", borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary },
-    actionBtnDanger: { borderRadius: 10, paddingVertical: 9, paddingHorizontal: 16, backgroundColor: t.dangerLight, alignItems: "center" },
-    actionBtnText: { fontSize: 13, fontWeight: "600", color: t.text },
-    actionBtnDangerText: { fontSize: 13, fontWeight: "600", color: t.danger },
-    emptyState: { alignItems: "center", paddingVertical: 60 },
-    emptyText: { color: t.textSecondary, fontSize: 14, textAlign: "center", maxWidth: 260, marginTop: 12 },
-    modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "center", alignItems: "center", padding: 24 },
     modalCard: {
       backgroundColor: t.surface,
-      borderRadius: 20,
-      padding: 24,
-      width: "100%",
-      maxWidth: 360,
-      borderWidth: 1,
+      borderTopLeftRadius: 24, borderTopRightRadius: 24,
+      padding: 24, maxHeight: "85%",
+      borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1,
       borderColor: t.border,
     },
-    modalTitle: { fontSize: 18, fontWeight: "800", color: t.text, marginBottom: 8 },
-    modalBody: { fontSize: 14, color: t.textSecondary, lineHeight: 20, marginBottom: 20 },
+    modalHandle: {
+      width: 40, height: 4, backgroundColor: t.border,
+      borderRadius: 2, alignSelf: "center", marginBottom: 20,
+    },
+    modalTitle: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 4 },
+    modalSubtitle: { fontSize: 14, color: t.textSecondary, marginBottom: 20 },
     modalInput: {
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 12,
-      padding: 14,
-      fontSize: 14,
-      color: t.text,
-      marginBottom: 12,
+      borderWidth: 1, borderColor: t.border, borderRadius: 12,
+      paddingHorizontal: 14, paddingVertical: 13,
+      fontSize: 14, color: t.text, marginBottom: 12,
       backgroundColor: t.bgSecondary,
     },
     codeBox: {
-      backgroundColor: t.bgTertiary,
-      borderRadius: 14,
-      paddingVertical: 24,
-      alignItems: "center",
-      marginBottom: 16,
-      borderWidth: 1,
-      borderColor: t.border,
+      backgroundColor: t.bgTertiary, borderRadius: 14,
+      paddingVertical: 24, alignItems: "center", marginBottom: 16,
+      borderWidth: 1, borderColor: t.border,
     },
-    codeText: { fontSize: 34, fontWeight: "900", letterSpacing: 8, color: t.text },
-    codeHint: { fontSize: 12, color: t.textSecondary, marginTop: 8 },
-    // Pay modal
-    payModalTitle: { fontSize: 18, fontWeight: "800", color: t.text, marginBottom: 4 },
-    payModalSubtitle: { fontSize: 14, color: t.textSecondary, marginBottom: 20 },
-    payRiderName: { fontSize: 15, fontWeight: "700", color: t.accent, marginBottom: 20 },
-    payFieldLabel: { fontSize: 12, fontWeight: "700", color: t.textSecondary, marginBottom: 8, letterSpacing: 0.4 },
-    payCurrencyRow: { flexDirection: "row" as const, gap: 8, marginBottom: 16 },
-    payCurrencyBtn: { borderRadius: 100, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary },
-    payCurrencyBtnActive: { backgroundColor: t.text, borderColor: t.text },
-    payCurrencyText: { fontSize: 12, color: t.textSecondary, fontWeight: "600" },
-    payCurrencyTextActive: { color: t.bg },
-    payAmountInput: { borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14, fontSize: 22, fontWeight: "800", color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16, textAlign: "center" as const },
-    payNoteInput: { borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16 },
+    codeText: { fontSize: 36, fontWeight: "900", letterSpacing: 10, color: t.text },
+    codeHint: { fontSize: 12, color: t.textSecondary, marginTop: 6 },
     modalActionsRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
     modalSecondaryBtn: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 12,
-      paddingVertical: 12,
-      alignItems: "center",
+      flex: 1, borderWidth: 1, borderColor: t.border,
+      borderRadius: 12, paddingVertical: 12, alignItems: "center",
       backgroundColor: t.bgSecondary,
     },
     modalSecondaryText: { color: t.text, fontWeight: "600", fontSize: 14 },
     modalPrimaryBtn: {
-      backgroundColor: t.text,
-      borderRadius: 12,
-      paddingVertical: 14,
-      alignItems: "center",
+      backgroundColor: t.text, borderRadius: 12,
+      paddingVertical: 15, alignItems: "center",
     },
-    modalPrimaryText: { color: t.bg, fontWeight: "700", fontSize: 14 },
-    modalCancelBtn: { alignItems: "center", paddingVertical: 12, marginTop: 4 },
+    modalPrimaryText: { color: t.bg, fontWeight: "700", fontSize: 15 },
+    modalCancelBtn: { alignItems: "center", paddingVertical: 12 },
     modalCancelText: { color: t.textSecondary, fontWeight: "500", fontSize: 14 },
+
+    // Pay modal
+    payModalTitle: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 4 },
+    payRiderName: { fontSize: 15, fontWeight: "600", color: t.accent, marginBottom: 20 },
+    payCurrencyRow: { flexDirection: "row" as const, gap: 8, marginBottom: 16 },
+    payCurrencyBtn: {
+      borderRadius: 100, paddingHorizontal: 12, paddingVertical: 7,
+      borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary,
+    },
+    payCurrencyBtnActive: { backgroundColor: t.text, borderColor: t.text },
+    payCurrencyText: { fontSize: 12, color: t.textSecondary, fontWeight: "600" },
+    payCurrencyTextActive: { color: t.bg },
+    payAmountInput: {
+      borderWidth: 1, borderColor: t.border, borderRadius: 12,
+      paddingHorizontal: 14, paddingVertical: 14,
+      fontSize: 28, fontWeight: "800", color: t.text,
+      backgroundColor: t.bgSecondary, marginBottom: 16, textAlign: "center" as const,
+    },
+    payNoteInput: {
+      borderWidth: 1, borderColor: t.border, borderRadius: 12,
+      paddingHorizontal: 14, paddingVertical: 12,
+      fontSize: 14, color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16,
+    },
+    fieldLabel: {
+      fontSize: 11, fontWeight: "700", color: t.textSecondary,
+      letterSpacing: 0.5, marginBottom: 8,
+    },
   });
 }
 
@@ -201,18 +271,21 @@ export default function RidersScreen() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
 
-  const riders = useQuery(api.riders.listAll) ?? [];
-  const invites = useQuery(api.fleet.listMyInvites) ?? [];
-  const toggleActive = useMutation(api.riders.toggleActive);
-  const deleteRider = useMutation(api.riders.deleteRider);
-  const createInvite = useMutation(api.fleet.createInvite);
-  const revokeInvite = useMutation(api.fleet.revokeInvite);
+  const riders     = useQuery(api.riders.listAll) ?? [];
+  const invites    = useQuery(api.fleet.listMyInvites) ?? [];
+  const toggleActive  = useMutation(api.riders.toggleActive);
+  const deleteRider   = useMutation(api.riders.deleteRider);
+  const createInvite  = useMutation(api.fleet.createInvite);
+  const revokeInvite  = useMutation(api.fleet.revokeInvite);
   const createPayment = useMutation(api.payments.create);
+
+  const [search, setSearch] = useState("");
   const [showInvite, setShowInvite] = useState(false);
   const [inviteeName, setInviteeName] = useState("");
   const [inviteePhone, setInviteePhone] = useState("");
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+
   const [payRider, setPayRider] = useState<{ id: Id<"riders">; name: string } | null>(null);
   const [payAmount, setPayAmount] = useState("");
   const [payCurrency, setPayCurrency] = useState("USD");
@@ -221,22 +294,13 @@ export default function RidersScreen() {
 
   const pendingInvites = invites.filter((i) => i.status === "pending");
 
-  async function handleCreateInvite() {
-    setCreating(true);
-    try {
-      const code = await createInvite({
-        inviteeName: inviteeName.trim() || undefined,
-        inviteePhone: inviteePhone.trim() || undefined,
-      });
-      setGeneratedCode(code);
-      setInviteeName("");
-      setInviteePhone("");
-    } catch (e: unknown) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to create invite");
-    } finally {
-      setCreating(false);
-    }
-  }
+  const filteredRiders = search
+    ? riders.filter((r) =>
+        r.name.toLowerCase().includes(search.toLowerCase()) ||
+        r.vehicleType.toLowerCase().includes(search.toLowerCase()) ||
+        r.licensePlate.toLowerCase().includes(search.toLowerCase())
+      )
+    : riders;
 
   async function handleCopyCode(code: string) {
     await Clipboard.setStringAsync(code);
@@ -256,202 +320,201 @@ export default function RidersScreen() {
     setInviteePhone("");
   }
 
+  async function handleCreateInvite() {
+    setCreating(true);
+    try {
+      const code = await createInvite({
+        inviteeName: inviteeName.trim() || undefined,
+        inviteePhone: inviteePhone.trim() || undefined,
+      });
+      setGeneratedCode(code);
+      setInviteeName("");
+      setInviteePhone("");
+    } catch (e: unknown) {
+      Alert.alert("Error", e instanceof Error ? e.message : "Failed to create invite");
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function handlePay() {
     if (!payRider) return;
     const amt = parseFloat(payAmount);
-    if (!payAmount || isNaN(amt) || amt <= 0) {
-      Alert.alert("Error", "Please enter a valid amount");
-      return;
-    }
+    if (!payAmount || isNaN(amt) || amt <= 0) { Alert.alert("Error", "Enter a valid amount"); return; }
     setPaying(true);
     try {
       await createPayment({ riderId: payRider.id, amount: amt, currency: payCurrency, note: payNote.trim() || undefined });
       Alert.alert("Payment Recorded", `${payCurrency} ${amt.toFixed(2)} sent to ${payRider.name}`);
-      setPayRider(null);
-      setPayAmount("");
-      setPayNote("");
+      setPayRider(null); setPayAmount(""); setPayNote("");
     } catch (e: unknown) {
       Alert.alert("Error", e instanceof Error ? e.message : "Failed to record payment");
-    } finally {
-      setPaying(false);
-    }
+    } finally { setPaying(false); }
   }
 
   const content = (
-    <View style={styles.main}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.pageTitle}>Riders</Text>
-          <Text style={styles.pageSubtitle}>{riders.length} riders · {pendingInvites.length} pending</Text>
+    <View style={styles.root}>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <View style={styles.topBarLeft}>
+          <Ionicons name="bus-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.topBarBrand}>VELO</Text>
         </View>
-        <TouchableOpacity style={styles.addBtn} onPress={() => setShowInvite(true)}>
-          <Ionicons name="add" size={16} color={t.bg} />
-          <Text style={styles.addBtnText}>Invite Rider</Text>
-        </TouchableOpacity>
+        <View style={styles.topBarRight}>
+          <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          <View style={styles.topBarAvatar}>
+            <Ionicons name="person-outline" size={16} color="#FFFFFF" />
+          </View>
+        </View>
+      </View>
+
+      {/* Title */}
+      <View style={styles.pageHeader}>
+        <Text style={styles.pageTitle}>Owner Riders</Text>
       </View>
 
       <FlatList
-        data={riders}
+        data={filteredRiders}
         keyExtractor={(r) => r._id}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={{ paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
         ListHeaderComponent={
-          pendingInvites.length > 0 ? (
-            <View style={styles.invitesSection}>
-              <Text style={styles.sectionLabel}>PENDING INVITES</Text>
-              {pendingInvites.map((inv) => (
-                <View key={inv._id} style={styles.inviteRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.inviteCode}>{inv.code}</Text>
-                    <Text style={styles.inviteMeta}>
-                      {inv.inviteeName ?? "Unnamed"}{inv.inviteePhone ? ` · ${inv.inviteePhone}` : ""}
-                    </Text>
-                  </View>
-                  <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleShareCode(inv.code)}>
-                    <Text style={styles.inviteActionText}>Share</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleCopyCode(inv.code)}>
-                    <Text style={styles.inviteActionText}>Copy</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.inviteRevokeBtn} onPress={() => {
-                    Alert.alert("Revoke Invite", "This code will no longer work.", [
-                      { text: "Cancel", style: "cancel" },
-                      { text: "Revoke", style: "destructive", onPress: () => revokeInvite({ inviteId: inv._id }) },
-                    ]);
-                  }}>
-                    <Text style={styles.inviteRevokeText}>Revoke</Text>
-                  </TouchableOpacity>
-                </View>
-              ))}
+          <>
+            {/* Search */}
+            <View style={styles.searchBar}>
+              <Ionicons name="search-outline" size={18} color={t.textSecondary} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search riders by name or vehicle..."
+                placeholderTextColor={t.placeholder}
+                value={search}
+                onChangeText={setSearch}
+              />
+              {search.length > 0 && (
+                <TouchableOpacity onPress={() => setSearch("")}>
+                  <Ionicons name="close-circle" size={16} color={t.textSecondary} />
+                </TouchableOpacity>
+              )}
             </View>
-          ) : null
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="bicycle-outline" size={40} color={t.textTertiary} />
-            <Text style={styles.emptyText}>No riders yet. Tap "Invite Rider" to generate a code and add someone to your fleet.</Text>
-          </View>
-        }
-        renderItem={({ item: rider }) => {
-          const badge = statusBadge(rider.status, t);
-          return (
-            <View style={[styles.card, !rider.isActive && styles.cardInactive]}>
-              <View style={styles.cardHeader}>
-                <View style={styles.avatarCircle}>
-                  <Text style={styles.avatarText}>{rider.name.charAt(0).toUpperCase()}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.riderName}>{rider.name}</Text>
-                  <Text style={styles.riderPhone}>{rider.phone}</Text>
-                </View>
-                <View style={[styles.statusPill, { backgroundColor: badge.bg }]}>
-                  <View style={[styles.statusDot, { backgroundColor: badge.text }]} />
-                  <Text style={[styles.statusText, { color: badge.text }]}>{rider.status.toUpperCase()}</Text>
-                </View>
-              </View>
-              <View style={styles.metaGrid}>
-                {[
-                  { label: "Vehicle", value: rider.vehicleType },
-                  { label: "Plate", value: rider.licensePlate },
-                  { label: "Rating", value: `★ ${rider.rating.toFixed(1)}` },
-                  { label: "Deliveries", value: String(rider.totalDeliveries) },
-                ].map((m) => (
-                  <View key={m.label} style={styles.metaItem}>
-                    <Text style={styles.metaLabel}>{m.label}</Text>
-                    <Text style={styles.metaValue}>{m.value}</Text>
+
+            {/* Pending invites */}
+            {pendingInvites.length > 0 && (
+              <View style={styles.inviteSection}>
+                <Text style={styles.inviteSectionLabel}>PENDING INVITES</Text>
+                {pendingInvites.map((inv) => (
+                  <View key={inv._id} style={styles.inviteRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inviteCode}>{inv.code}</Text>
+                      <Text style={styles.inviteMeta}>
+                        {inv.inviteeName ?? "Unnamed"}{inv.inviteePhone ? ` · ${inv.inviteePhone}` : ""}
+                      </Text>
+                    </View>
+                    <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleShareCode(inv.code)}>
+                      <Text style={styles.inviteActionText}>Share</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleCopyCode(inv.code)}>
+                      <Text style={styles.inviteActionText}>Copy</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.inviteRevokeBtn}
+                      onPress={() => Alert.alert("Revoke?", "This code will stop working.", [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Revoke", style: "destructive", onPress: () => revokeInvite({ inviteId: inv._id }) },
+                      ])}
+                    >
+                      <Text style={styles.inviteRevokeText}>Revoke</Text>
+                    </TouchableOpacity>
                   </View>
                 ))}
               </View>
-              <View style={styles.actions}>
-                <TouchableOpacity
-                  style={[styles.actionBtn, { flexDirection: "row", gap: 4 }]}
-                  onPress={() => { setPayRider({ id: rider._id, name: rider.name }); setPayAmount(""); setPayNote(""); }}
-                >
-                  <Ionicons name="wallet-outline" size={14} color={t.text} />
-                  <Text style={styles.actionBtnText}>Pay</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.actionBtn}
-                  onPress={() => toggleActive({ riderId: rider._id, isActive: !rider.isActive })}
-                >
-                  <Text style={styles.actionBtnText}>{rider.isActive ? "Deactivate" : "Activate"}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.actionBtnDanger}
-                  onPress={() => Alert.alert("Remove Rider", `Remove ${rider.name}?`, [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Remove", style: "destructive", onPress: () => deleteRider({ riderId: rider._id }) },
-                  ])}
-                >
-                  <Text style={styles.actionBtnDangerText}>Remove</Text>
-                </TouchableOpacity>
+            )}
+          </>
+        }
+        ListEmptyComponent={
+          <View style={styles.emptyState}>
+            <Ionicons name="bicycle-outline" size={44} color={t.textTertiary} />
+            <Text style={styles.emptyText}>No riders yet.{"\n"}Tap + to invite your first rider.</Text>
+          </View>
+        }
+        renderItem={({ item: rider }) => {
+          const sc = statusConfig(rider.status);
+          const initials = rider.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+          return (
+            <View style={[styles.card, !rider.isActive && styles.cardInactive]}>
+              <View style={styles.cardTop}>
+                {/* Avatar */}
+                <View style={styles.avatarWrap}>
+                  <View style={[styles.avatar, { backgroundColor: avatarColor(rider.name) }]}>
+                    <Text style={styles.avatarInitials}>{initials}</Text>
+                  </View>
+                  <View style={[styles.statusDot, { backgroundColor: sc.dot }]} />
+                </View>
+
+                {/* Info */}
+                <View style={styles.riderInfo}>
+                  <Text style={styles.riderName}>{rider.name}</Text>
+                  <Text style={styles.riderVehicle}>
+                    {rider.vehicleType.charAt(0).toUpperCase() + rider.vehicleType.slice(1)} · {rider.licensePlate}
+                  </Text>
+                </View>
+
+                {/* Actions */}
+                <View style={styles.cardActions}>
+                  <TouchableOpacity
+                    style={styles.actionIcon}
+                    onPress={() => { setPayRider({ id: rider._id, name: rider.name }); setPayAmount(""); setPayNote(""); }}
+                  >
+                    <Ionicons name="pencil-outline" size={16} color={t.text} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.actionIcon}
+                    onPress={() => Alert.alert(
+                      rider.isActive ? "Deactivate Rider" : "Activate Rider",
+                      `${rider.isActive ? "Deactivate" : "Activate"} ${rider.name}?`,
+                      [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Confirm", onPress: () => toggleActive({ riderId: rider._id, isActive: !rider.isActive }) },
+                      ]
+                    )}
+                  >
+                    <Ionicons name="trash-outline" size={16} color={t.danger} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View style={styles.cardDivider} />
+
+              <View style={styles.cardBottom}>
+                <View style={styles.ratingRow}>
+                  <Ionicons name="star-outline" size={16} color="#D97706" />
+                  <Text style={styles.ratingValue}>{rider.rating.toFixed(1)}</Text>
+                  <Text style={styles.ratingCount}>({rider.totalDeliveries})</Text>
+                </View>
+                <View style={[styles.statusBadge, { backgroundColor: sc.bg }]}>
+                  <Text style={[styles.statusBadgeText, { color: sc.text }]}>{sc.label}</Text>
+                </View>
               </View>
             </View>
           );
         }}
       />
 
-      {/* Quick Pay Modal */}
-      <Modal visible={!!payRider} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <Text style={styles.payModalTitle}>Pay Rider</Text>
-            <Text style={styles.payRiderName}>{payRider?.name}</Text>
-            <Text style={styles.payFieldLabel}>CURRENCY</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-              <View style={styles.payCurrencyRow}>
-                {PAY_CURRENCIES.map((c) => (
-                  <TouchableOpacity
-                    key={c}
-                    style={[styles.payCurrencyBtn, payCurrency === c && styles.payCurrencyBtnActive]}
-                    onPress={() => setPayCurrency(c)}
-                  >
-                    <Text style={[styles.payCurrencyText, payCurrency === c && styles.payCurrencyTextActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-            <Text style={styles.payFieldLabel}>AMOUNT</Text>
-            <TextInput
-              style={styles.payAmountInput}
-              placeholder="0.00"
-              value={payAmount}
-              onChangeText={setPayAmount}
-              keyboardType="decimal-pad"
-              placeholderTextColor={t.placeholder}
-              autoFocus
-            />
-            <Text style={styles.payFieldLabel}>NOTE (OPTIONAL)</Text>
-            <TextInput
-              style={styles.payNoteInput}
-              placeholder="Weekly earnings, trip bonus..."
-              value={payNote}
-              onChangeText={setPayNote}
-              placeholderTextColor={t.placeholder}
-            />
-            <TouchableOpacity
-              style={[styles.modalPrimaryBtn, paying && { opacity: 0.5 }]}
-              onPress={handlePay}
-              disabled={paying}
-            >
-              {paying ? <ActivityIndicator color={t.bg} /> : <Text style={styles.modalPrimaryText}>Record Payment</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setPayRider(null)}>
-              <Text style={styles.modalCancelText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {/* FAB */}
+      <TouchableOpacity style={styles.fab} onPress={() => setShowInvite(true)}>
+        <Ionicons name="add" size={26} color="#FFFFFF" />
+      </TouchableOpacity>
 
-      <Modal visible={showInvite} transparent animationType="fade">
+      {/* Invite modal */}
+      <Modal visible={showInvite} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
+            <View style={styles.modalHandle} />
             {generatedCode ? (
               <>
                 <Text style={styles.modalTitle}>Invite Created</Text>
-                <Text style={styles.modalBody}>Share this code with your rider to join the fleet.</Text>
+                <Text style={styles.modalSubtitle}>Share this code — riders enter it during sign-up.</Text>
                 <View style={styles.codeBox}>
                   <Text style={styles.codeText}>{generatedCode}</Text>
-                  <Text style={styles.codeHint}>Enter during sign-up as Rider</Text>
+                  <Text style={styles.codeHint}>Valid for one rider only</Text>
                 </View>
                 <View style={styles.modalActionsRow}>
                   <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => handleCopyCode(generatedCode)}>
@@ -468,7 +531,7 @@ export default function RidersScreen() {
             ) : (
               <>
                 <Text style={styles.modalTitle}>Invite a Rider</Text>
-                <Text style={styles.modalBody}>Optionally add their details. We'll generate a unique invite code.</Text>
+                <Text style={styles.modalSubtitle}>Generate a unique code for a new rider to join your fleet.</Text>
                 <TextInput
                   style={styles.modalInput}
                   placeholder="Rider name (optional)"
@@ -478,7 +541,7 @@ export default function RidersScreen() {
                 />
                 <TextInput
                   style={styles.modalInput}
-                  placeholder="Phone (optional)"
+                  placeholder="Phone number (optional)"
                   value={inviteePhone}
                   onChangeText={setInviteePhone}
                   keyboardType="phone-pad"
@@ -489,7 +552,7 @@ export default function RidersScreen() {
                   onPress={handleCreateInvite}
                   disabled={creating}
                 >
-                  <Text style={styles.modalPrimaryText}>{creating ? "Generating..." : "Generate Code"}</Text>
+                  {creating ? <ActivityIndicator color={t.bg} /> : <Text style={styles.modalPrimaryText}>Generate Invite Code</Text>}
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.modalCancelBtn} onPress={closeInviteModal}>
                   <Text style={styles.modalCancelText}>Cancel</Text>
@@ -499,14 +562,74 @@ export default function RidersScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Pay modal (pencil icon) */}
+      <Modal visible={!!payRider} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.payModalTitle}>Pay Rider</Text>
+            <Text style={styles.payRiderName}>{payRider?.name}</Text>
+
+            <Text style={styles.fieldLabel}>CURRENCY</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
+              <View style={styles.payCurrencyRow}>
+                {PAY_CURRENCIES.map((c) => (
+                  <TouchableOpacity
+                    key={c}
+                    style={[styles.payCurrencyBtn, payCurrency === c && styles.payCurrencyBtnActive]}
+                    onPress={() => setPayCurrency(c)}
+                  >
+                    <Text style={[styles.payCurrencyText, payCurrency === c && styles.payCurrencyTextActive]}>{c}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </ScrollView>
+
+            <Text style={styles.fieldLabel}>AMOUNT</Text>
+            <TextInput
+              style={styles.payAmountInput}
+              placeholder="0.00"
+              value={payAmount}
+              onChangeText={setPayAmount}
+              keyboardType="decimal-pad"
+              placeholderTextColor={t.placeholder}
+              autoFocus
+            />
+
+            <Text style={styles.fieldLabel}>NOTE (OPTIONAL)</Text>
+            <TextInput
+              style={styles.payNoteInput}
+              placeholder="Weekly earnings, trip bonus..."
+              value={payNote}
+              onChangeText={setPayNote}
+              placeholderTextColor={t.placeholder}
+            />
+
+            <TouchableOpacity
+              style={[styles.modalPrimaryBtn, paying && { opacity: 0.5 }]}
+              onPress={handlePay}
+              disabled={paying}
+            >
+              {paying ? <ActivityIndicator color={t.bg} /> : <Text style={styles.modalPrimaryText}>Record Payment</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.modalCancelBtn} onPress={() => setPayRider(null)}>
+              <Text style={styles.modalCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 
-  if (isMobile) return content;
-  return (
-    <View style={styles.wrapper}>
-      <OwnerSidebar active="riders" />
-      {content}
-    </View>
-  );
+  if (!isMobile) {
+    return (
+      <View style={styles.wrapper}>
+        <OwnerSidebar active="riders" />
+        {content}
+      </View>
+    );
+  }
+
+  return content;
 }

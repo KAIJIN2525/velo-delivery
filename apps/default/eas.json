@@ -7,9 +7,6 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "android": {
-        "prebuildCommand": "node scripts/android-prebuild.js"
-      },
       "ios": {
         "simulator": true
       },
@@ -20,18 +17,12 @@
     "development:device": {
       "developmentClient": true,
       "distribution": "internal",
-      "android": {
-        "prebuildCommand": "node scripts/android-prebuild.js"
-      },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
     },
     "preview": {
       "distribution": "internal",
-      "android": {
-        "prebuildCommand": "node scripts/android-prebuild.js"
-      },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
@@ -39,9 +30,6 @@
     "production": {
       "autoIncrement": true,
       "distribution": "store",
-      "android": {
-        "prebuildCommand": "node scripts/android-prebuild.js"
-      },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }

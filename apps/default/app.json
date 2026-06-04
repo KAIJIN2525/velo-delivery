@@ -50,6 +50,14 @@
       "favicon": "../../assets/images/icon.png"
     },
     "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "gradleWrapperDistributionUrl": "https://services.gradle.org/distributions/gradle-8.10.2-bin.zip"
+          }
+        }
+      ],
       "expo-router",
       [
         "expo-splash-screen",
