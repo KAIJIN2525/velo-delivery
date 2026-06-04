@@ -1,11 +1,10 @@
-import React, { useState, useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  FlatList,
   Modal,
   TextInput,
   Alert,
@@ -16,215 +15,173 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 
-const CURRENCIES = ["USD", "GBP", "EUR", "NGN", "GHS", "KES", "ZAR"];
+const RATE_PER_DELIVERY = 15; // estimated $ per delivery for display
+const CURRENCIES = ["USD", "GBP", "EUR", "NGN", "GHS", "KES"];
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A", "#2A2A1A"];
+function avatarColor(name: string) { return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]; }
+function initials(name: string) { return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2); }
+function riderId(id: string) { return `#RID-${id.slice(-4).toUpperCase()}`; }
+function batchId(id: string) { return `#SET-${id.slice(-6).toUpperCase()}`; }
+function nextFriday() {
+  const d = new Date();
+  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
+  return d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+}
+function fmt(amount: number, currency = "USD") {
+  return `${currency} ${amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 function createStyles(t: Theme) {
+  const isLight = t.bg === "#FFFFFF";
   return StyleSheet.create({
-    wrapper: { flex: 1, flexDirection: "row", backgroundColor: t.bg },
+    root: { flex: 1, backgroundColor: t.bgSecondary },
+    wrapper: { flex: 1, flexDirection: "row" },
     main: { flex: 1, backgroundColor: t.bgSecondary },
-    header: {
-      backgroundColor: t.bg,
-      paddingHorizontal: 20,
-      paddingTop: 52,
-      paddingBottom: 20,
-      borderBottomWidth: 1,
-      borderBottomColor: t.border,
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
+
+    // Top bar
+    topBar: {
+      backgroundColor: "#000000",
+      flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+      paddingHorizontal: 20, paddingTop: 52, paddingBottom: 16,
     },
-    pageTitle: { fontSize: 22, fontWeight: "800", color: t.text, letterSpacing: -0.5 },
-    pageSubtitle: { fontSize: 13, color: t.textSecondary, marginTop: 2 },
-    payBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      backgroundColor: t.text,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+    topBarLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
+    topBarTitle: { color: "#FFFFFF", fontSize: 18, fontWeight: "700" },
+    topBarAvatar: {
+      width: 36, height: 36, borderRadius: 18,
+      backgroundColor: "rgba(255,255,255,0.15)",
+      alignItems: "center", justifyContent: "center",
     },
-    payBtnText: { color: t.bg, fontWeight: "700", fontSize: 13 },
-    summaryRow: { flexDirection: "row", gap: 12, padding: 16, paddingBottom: 0 },
-    summaryCard: {
-      flex: 1,
-      backgroundColor: t.surface,
-      borderRadius: 14,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: t.border,
+
+    // Hero card
+    heroCard: {
+      margin: 16, borderRadius: 18,
+      backgroundColor: isLight ? "#EDE8DF" : "#1A1A1A",
+      padding: 22,
+      borderWidth: 1, borderColor: isLight ? "#DDD6CC" : "#2D2D2D",
+      overflow: "hidden",
     },
-    summaryIconBox: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
-      alignItems: "center",
-      justifyContent: "center",
+    heroLabel: { fontSize: 11, fontWeight: "700", color: isLight ? "#8B7355" : "#9CA3AF", letterSpacing: 0.8, marginBottom: 10 },
+    heroAmountRow: { flexDirection: "row", alignItems: "flex-end", gap: 6, marginBottom: 20 },
+    heroAmount: { fontSize: 36, fontWeight: "900", color: t.text, letterSpacing: -1 },
+    heroCurrency: { fontSize: 13, fontWeight: "600", color: t.textSecondary, marginBottom: 5 },
+    heroPayBtn: {
+      backgroundColor: "#000000", borderRadius: 12,
+      paddingVertical: 14, alignItems: "center",
+      flexDirection: "row", justifyContent: "center", gap: 8,
       marginBottom: 10,
     },
-    summaryValue: { fontSize: 22, fontWeight: "800", color: t.text },
-    summaryLabel: { fontSize: 11, color: t.textSecondary, marginTop: 3, fontWeight: "500" },
-    section: { paddingHorizontal: 16, paddingTop: 20 },
-    sectionHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 12,
+    heroPayBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
+    heroExportBtn: {
+      backgroundColor: "transparent",
+      borderRadius: 12, borderWidth: 1,
+      borderColor: isLight ? "#C8BEB0" : "#3D3D3D",
+      paddingVertical: 13, alignItems: "center",
+      flexDirection: "row", justifyContent: "center", gap: 8,
     },
-    sectionTitle: { fontSize: 14, fontWeight: "700", color: t.text },
-    sectionCount: { fontSize: 12, color: t.textSecondary },
-    paymentCard: {
-      backgroundColor: t.surface,
-      borderRadius: 14,
-      padding: 14,
-      marginBottom: 10,
-      borderWidth: 1,
-      borderColor: t.border,
+    heroExportBtnText: { color: t.text, fontWeight: "600", fontSize: 14 },
+
+    // Info cards row
+    infoRow: { flexDirection: "row", marginHorizontal: 16, gap: 12, marginBottom: 12 },
+    infoCard: {
+      flex: 1, backgroundColor: t.surface, borderRadius: 14, padding: 16,
+      borderWidth: 1, borderColor: t.border,
     },
-    paymentCardTop: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      marginBottom: 10,
+    infoCardLabel: { fontSize: 12, color: t.textSecondary, marginBottom: 6 },
+    infoCardValue: { fontSize: 26, fontWeight: "800", color: t.text, marginBottom: 10 },
+    progressBg: { height: 4, backgroundColor: t.bgTertiary, borderRadius: 2, overflow: "hidden" },
+    progressFill: { height: 4, backgroundColor: t.text, borderRadius: 2 },
+    infoCardSub: { fontSize: 12, color: t.textSecondary, marginTop: 4 },
+
+    // Section header
+    sectionRow: {
+      flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+      paddingHorizontal: 16, marginTop: 20, marginBottom: 12,
     },
-    riderAvatar: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      backgroundColor: t.bgTertiary,
-      alignItems: "center",
-      justifyContent: "center",
+    sectionTitle: { fontSize: 18, fontWeight: "800", color: t.text },
+    sectionAction: { flexDirection: "row", alignItems: "center", gap: 4 },
+    sectionActionText: { fontSize: 13, color: t.textSecondary, fontWeight: "500" },
+
+    // Pending settlement cards
+    settlementCard: {
+      backgroundColor: t.surface, marginHorizontal: 16, marginBottom: 10,
+      borderRadius: 14, padding: 16,
+      borderWidth: 1, borderColor: t.border,
+      flexDirection: "row", alignItems: "center", gap: 12,
     },
-    riderAvatarText: { fontSize: 15, fontWeight: "800", color: t.text },
-    riderName: { fontSize: 14, fontWeight: "700", color: t.text },
-    riderVehicle: { fontSize: 12, color: t.textSecondary, marginTop: 1 },
-    amountText: { fontSize: 18, fontWeight: "800", color: t.text, marginLeft: "auto" },
-    paymentMeta: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      paddingTop: 10,
-      borderTopWidth: 1,
-      borderTopColor: t.border,
+    settleAvatar: {
+      width: 46, height: 46, borderRadius: 10,
+      alignItems: "center", justifyContent: "center",
     },
-    statusPill: { borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3 },
-    statusText: { fontSize: 11, fontWeight: "700" },
-    paymentNote: { flex: 1, fontSize: 12, color: t.textSecondary },
-    paymentDate: { fontSize: 11, color: t.textTertiary },
-    emptyState: { alignItems: "center", paddingVertical: 60 },
-    emptyText: { color: t.textSecondary, fontSize: 14, marginTop: 12, textAlign: "center" },
-    // Modal
+    settleAvatarText: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
+    settleInfo: { flex: 1 },
+    settleName: { fontSize: 14, fontWeight: "700", color: t.text },
+    settleId: { fontSize: 12, color: t.textSecondary, marginTop: 1 },
+    settleDeliveries: { fontSize: 12, color: t.textSecondary },
+    settleRight: { alignItems: "flex-end", gap: 8 },
+    settleAmount: { fontSize: 15, fontWeight: "800", color: t.text },
+    settleAmountLabel: { fontSize: 9, fontWeight: "700", color: t.textTertiary, letterSpacing: 0.5 },
+    settlePayBtn: {
+      backgroundColor: "#000000", borderRadius: 8,
+      paddingHorizontal: 16, paddingVertical: 8,
+    },
+    settlePayBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
+
+    // History table
+    historyTable: {
+      backgroundColor: t.surface, marginHorizontal: 16,
+      borderRadius: 14, overflow: "hidden",
+      borderWidth: 1, borderColor: t.border,
+    },
+    historyHeader: {
+      flexDirection: "row", backgroundColor: t.bgTertiary,
+      paddingHorizontal: 14, paddingVertical: 10,
+      borderBottomWidth: 1, borderBottomColor: t.border,
+    },
+    historyHeaderText: { fontSize: 10, fontWeight: "800", color: t.textSecondary, letterSpacing: 0.5 },
+    historyRow: {
+      flexDirection: "row", paddingHorizontal: 14, paddingVertical: 13,
+      borderBottomWidth: 1, borderBottomColor: t.border,
+    },
+    historyRowLast: { borderBottomWidth: 0 },
+    historyCell: { fontSize: 13, color: t.text, fontWeight: "500" },
+    historyCellSub: { fontSize: 11, color: t.textSecondary, marginTop: 1 },
+    colBatch: { flex: 1.2 },
+    colDate: { flex: 1 },
+    colCount: { flex: 0.9 },
+    colAmount: { flex: 0.9, alignItems: "flex-end" },
+
+    // Empty
+    emptyText: { color: t.textSecondary, fontSize: 13, textAlign: "center", paddingVertical: 20 },
+
+    // Pay modal
     modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
     modalCard: {
       backgroundColor: t.surface,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
+      borderTopLeftRadius: 24, borderTopRightRadius: 24,
       padding: 24,
-      maxHeight: "90%",
-      borderTopWidth: 1,
-      borderLeftWidth: 1,
-      borderRightWidth: 1,
-      borderColor: t.border,
+      borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: t.border,
     },
-    modalHandle: {
-      width: 40, height: 4, backgroundColor: t.border,
-      borderRadius: 2, alignSelf: "center", marginBottom: 20,
-    },
-    modalTitle: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 6 },
-    modalSubtitle: { fontSize: 14, color: t.textSecondary, marginBottom: 20 },
-    fieldLabel: { fontSize: 12, fontWeight: "700", color: t.textSecondary, marginBottom: 8, letterSpacing: 0.5 },
-    riderPickerBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 14,
-      backgroundColor: t.bgSecondary,
-      marginBottom: 16,
-    },
-    riderPickerText: { fontSize: 15, color: t.text },
-    riderPickerPlaceholder: { color: t.placeholder },
-    riderDropdown: {
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 12,
-      marginTop: -12,
-      marginBottom: 16,
-      backgroundColor: t.surface,
-      overflow: "hidden" as const,
-      maxHeight: 200,
-    },
-    riderDropdownItem: {
-      paddingHorizontal: 16,
-      paddingVertical: 13,
-      borderBottomWidth: 1,
-      borderBottomColor: t.border,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-    },
-    riderDropdownItemAvatar: {
-      width: 30, height: 30, borderRadius: 15,
-      backgroundColor: t.bgTertiary, alignItems: "center", justifyContent: "center",
-    },
-    riderDropdownItemText: { fontSize: 14, color: t.text, fontWeight: "500" },
-    riderDropdownItemSub: { fontSize: 12, color: t.textSecondary },
-    amountRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
-    amountInput: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 14,
-      fontSize: 20,
-      fontWeight: "800",
-      color: t.text,
-      backgroundColor: t.bgSecondary,
-    },
-    currencyScroll: { flexDirection: "row", gap: 8 },
-    currencyBtn: {
-      borderRadius: 100,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderWidth: 1,
-      borderColor: t.border,
-      backgroundColor: t.bgSecondary,
-    },
+    modalHandle: { width: 40, height: 4, backgroundColor: t.border, borderRadius: 2, alignSelf: "center", marginBottom: 20 },
+    modalTitle: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 4 },
+    modalRiderName: { fontSize: 15, fontWeight: "600", color: t.accent, marginBottom: 20 },
+    fieldLabel: { fontSize: 11, fontWeight: "700", color: t.textSecondary, letterSpacing: 0.4, marginBottom: 8 },
+    currencyRow: { flexDirection: "row" as const, gap: 8, marginBottom: 16 },
+    currencyBtn: { borderRadius: 100, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary },
     currencyBtnActive: { backgroundColor: t.text, borderColor: t.text },
-    currencyText: { fontSize: 13, color: t.textSecondary, fontWeight: "600" },
+    currencyText: { fontSize: 12, color: t.textSecondary, fontWeight: "600" },
     currencyTextActive: { color: t.bg },
-    noteInput: {
-      borderWidth: 1,
-      borderColor: t.border,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 14,
-      color: t.text,
-      backgroundColor: t.bgSecondary,
-      marginBottom: 16,
-      minHeight: 60,
-    },
-    submitBtn: {
-      backgroundColor: t.text,
-      borderRadius: 14,
-      paddingVertical: 16,
-      alignItems: "center",
-      flexDirection: "row",
-      justifyContent: "center",
-      gap: 8,
-    },
-    submitBtnDisabled: { opacity: 0.4 },
-    submitBtnText: { color: t.bg, fontWeight: "700", fontSize: 16 },
-    cancelBtn: { alignItems: "center", paddingVertical: 14 },
-    cancelBtnText: { color: t.textSecondary, fontSize: 15, fontWeight: "500" },
+    amountInput: { borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14, fontSize: 28, fontWeight: "800", color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16, textAlign: "center" as const },
+    noteInput: { borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16 },
+    primaryBtn: { backgroundColor: t.text, borderRadius: 12, paddingVertical: 15, alignItems: "center" },
+    primaryBtnText: { color: t.bg, fontWeight: "700", fontSize: 15 },
+    cancelBtn: { alignItems: "center", paddingVertical: 12 },
+    cancelBtnText: { color: t.textSecondary, fontWeight: "500", fontSize: 14 },
   });
 }
 
@@ -233,182 +190,214 @@ export default function PaymentsScreen() {
   const isMobile = width < 768;
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const router = useRouter();
 
-  const payments = useQuery(api.payments.listByOwner) ?? [];
-  const summary = useQuery(api.payments.getSummaryByOwner);
-  const riders = useQuery(api.riders.listAll) ?? [];
+  const riders      = useQuery(api.riders.listAll) ?? [];
+  const paymentList = useQuery(api.payments.listByOwner) ?? [];
+  const summary     = useQuery(api.payments.getSummaryByOwner);
   const createPayment = useMutation(api.payments.create);
 
-  const [showModal, setShowModal] = useState(false);
-  const [selectedRiderId, setSelectedRiderId] = useState<Id<"riders"> | null>(null);
-  const [showRiderPicker, setShowRiderPicker] = useState(false);
-  const [amount, setAmount] = useState("");
+  const [payTarget, setPayTarget] = useState<{ id: Id<"riders">; name: string; amount: number } | null>(null);
   const [currency, setCurrency] = useState("USD");
+  const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [paying, setPaying] = useState(false);
 
-  const selectedRider = riders.find((r) => r._id === selectedRiderId);
+  // Riders who need settlement (active, have deliveries)
+  const pendingRiders = riders.filter((r) => r.isActive && r.totalDeliveries > 0);
 
-  function openModal(riderId?: Id<"riders">) {
-    if (riderId) setSelectedRiderId(riderId);
-    setAmount("");
+  // Total pending estimate
+  const totalPendingEst = pendingRiders.reduce((s, r) => s + r.totalDeliveries * RATE_PER_DELIVERY, 0) - (summary?.totalPaid ?? 0);
+  const displayTotal = Math.max(totalPendingEst, 0);
+
+  // Active rider ratio for progress bar
+  const activeRiders = riders.filter((r) => r.isActive && r.status !== "offline");
+  const activeRatio = riders.length > 0 ? activeRiders.length / riders.length : 0;
+
+  function openPay(rider: (typeof riders)[0]) {
+    const est = (rider.totalDeliveries * RATE_PER_DELIVERY).toFixed(2);
+    setPayTarget({ id: rider._id, name: rider.name, amount: parseFloat(est) });
+    setAmount(est);
     setNote("");
-    setShowModal(true);
   }
 
-  function closeModal() {
-    setShowModal(false);
-    setSelectedRiderId(null);
-    setAmount("");
-    setNote("");
-    setShowRiderPicker(false);
-  }
-
-  async function handleSubmit() {
-    if (!selectedRiderId) { Alert.alert("Error", "Please select a rider"); return; }
+  async function handlePay() {
+    if (!payTarget) return;
     const amt = parseFloat(amount);
-    if (!amount || isNaN(amt) || amt <= 0) { Alert.alert("Error", "Please enter a valid amount"); return; }
-    setSubmitting(true);
+    if (!amount || isNaN(amt) || amt <= 0) { Alert.alert("Error", "Enter a valid amount"); return; }
+    setPaying(true);
     try {
-      await createPayment({
-        riderId: selectedRiderId,
-        amount: amt,
-        currency,
-        note: note.trim() || undefined,
-      });
-      Alert.alert("Payment Recorded", `${currency} ${amt.toFixed(2)} sent to ${selectedRider?.name ?? "rider"}`);
-      closeModal();
+      await createPayment({ riderId: payTarget.id, amount: amt, currency, note: note.trim() || undefined });
+      Alert.alert("Payment Recorded", `${currency} ${amt.toFixed(2)} sent to ${payTarget.name}`);
+      setPayTarget(null); setAmount(""); setNote("");
     } catch (e: unknown) {
       Alert.alert("Error", e instanceof Error ? e.message : "Failed to record payment");
-    } finally {
-      setSubmitting(false);
-    }
+    } finally { setPaying(false); }
   }
 
-  const formatAmount = (amt: number, cur: string) =>
-    `${cur} ${amt.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  function handlePayAll() {
+    if (pendingRiders.length === 0) { Alert.alert("No pending settlements", "All riders are up to date."); return; }
+    Alert.alert(
+      "Pay All Riders",
+      `This will open individual payment dialogs for ${pendingRiders.length} riders. Continue?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Continue", onPress: () => { if (pendingRiders[0]) openPay(pendingRiders[0]); } },
+      ]
+    );
+  }
 
   const content = (
     <View style={styles.main}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.pageTitle}>Payments</Text>
-          <Text style={styles.pageSubtitle}>Rider earnings & payouts</Text>
+      {/* Top bar */}
+      <View style={styles.topBar}>
+        <View style={styles.topBarLeft}>
+          <Ionicons name="menu-outline" size={22} color="#FFFFFF" />
+          <Text style={styles.topBarTitle}>Payments</Text>
         </View>
-        <TouchableOpacity style={styles.payBtn} onPress={() => openModal()}>
-          <Ionicons name="add" size={16} color={t.bg} />
-          <Text style={styles.payBtnText}>Pay Rider</Text>
+        <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>
+          <Ionicons name="person-outline" size={16} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        {summary && (
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryCard}>
-              <View style={[styles.summaryIconBox, { backgroundColor: t.successLight }]}>
-                <Ionicons name="checkmark-circle-outline" size={16} color={t.success} />
-              </View>
-              <Text style={styles.summaryValue}>
-                {summary.totalPaid.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </Text>
-              <Text style={styles.summaryLabel}>Total Paid ({summary.paidCount})</Text>
-            </View>
-            <View style={styles.summaryCard}>
-              <View style={[styles.summaryIconBox, { backgroundColor: t.accentLight }]}>
-                <Ionicons name="calendar-outline" size={16} color={t.accent} />
-              </View>
-              <Text style={styles.summaryValue}>
-                {summary.thisMonthTotal.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </Text>
-              <Text style={styles.summaryLabel}>This Month</Text>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* ── Hero card ── */}
+        <View style={styles.heroCard}>
+          <Text style={styles.heroLabel}>TOTAL PENDING PAYOUTS</Text>
+          <View style={styles.heroAmountRow}>
+            <Text style={styles.heroAmount}>${displayTotal.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+            <Text style={styles.heroCurrency}>USD</Text>
+          </View>
+          <TouchableOpacity style={styles.heroPayBtn} onPress={handlePayAll}>
+            <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
+            <Text style={styles.heroPayBtnText}>Pay All Riders</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.heroExportBtn}
+            onPress={() => Alert.alert("Export Report", "Report export coming soon.")}
+          >
+            <Ionicons name="download-outline" size={16} color={t.text} />
+            <Text style={styles.heroExportBtnText}>Export Report</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* ── Info cards ── */}
+        <View style={styles.infoRow}>
+          <View style={styles.infoCard}>
+            <Text style={styles.infoCardLabel}>Active Riders</Text>
+            <Text style={styles.infoCardValue}>{activeRiders.length}</Text>
+            <View style={styles.progressBg}>
+              <View style={[styles.progressFill, { width: `${activeRatio * 100}%` as unknown as number }]} />
             </View>
           </View>
+          <View style={styles.infoCard}>
+            <Text style={styles.infoCardLabel}>Settlement Cycle</Text>
+            <Text style={[styles.infoCardValue, { fontSize: 22 }]}>Weekly</Text>
+            <Text style={styles.infoCardSub}>Next: {nextFriday()}</Text>
+          </View>
+        </View>
+
+        {/* ── Pending Settlements ── */}
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Pending Settlements</Text>
+          <View style={styles.sectionAction}>
+            <Ionicons name="filter-outline" size={14} color={t.textSecondary} />
+            <Text style={styles.sectionActionText}>Filter by status</Text>
+          </View>
+        </View>
+
+        {pendingRiders.length === 0 ? (
+          <Text style={styles.emptyText}>All riders are up to date</Text>
+        ) : (
+          pendingRiders.map((rider) => {
+            const grossEst = rider.totalDeliveries * RATE_PER_DELIVERY;
+            return (
+              <View key={rider._id} style={styles.settlementCard}>
+                <View style={[styles.settleAvatar, { backgroundColor: avatarColor(rider.name) }]}>
+                  <Text style={styles.settleAvatarText}>{initials(rider.name)}</Text>
+                </View>
+                <View style={styles.settleInfo}>
+                  <Text style={styles.settleName}>{rider.name}</Text>
+                  <Text style={styles.settleId}>ID: {riderId(rider._id)}</Text>
+                  <Text style={styles.settleDeliveries}>• {rider.totalDeliveries} Deliveries</Text>
+                </View>
+                <View style={styles.settleRight}>
+                  <View>
+                    <Text style={styles.settleAmount}>${grossEst.toFixed(2)}</Text>
+                    <Text style={styles.settleAmountLabel}>GROSS EARNING</Text>
+                  </View>
+                  <TouchableOpacity style={styles.settlePayBtn} onPress={() => openPay(rider)}>
+                    <Text style={styles.settlePayBtnText}>Pay</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })
         )}
 
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Payment History</Text>
-            <Text style={styles.sectionCount}>{payments.length} records</Text>
+        {/* ── Settlement History ── */}
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionTitle}>Settlement History</Text>
+          <TouchableOpacity style={styles.sectionAction}>
+            <Text style={styles.sectionActionText}>View All History</Text>
+            <Ionicons name="arrow-forward" size={13} color={t.textSecondary} />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.historyTable}>
+          {/* Header */}
+          <View style={styles.historyHeader}>
+            <Text style={[styles.historyHeaderText, styles.colBatch]}>BATCH ID</Text>
+            <Text style={[styles.historyHeaderText, styles.colDate]}>DATE</Text>
+            <Text style={[styles.historyHeaderText, styles.colCount]}>RIDERS</Text>
+            <View style={styles.colAmount}>
+              <Text style={styles.historyHeaderText}>AMOUNT</Text>
+            </View>
           </View>
 
-          {payments.length === 0 ? (
-            <View style={styles.emptyState}>
-              <Ionicons name="wallet-outline" size={40} color={t.textTertiary} />
-              <Text style={styles.emptyText}>No payments yet.{"\n"}Tap "Pay Rider" to record a payout.</Text>
-            </View>
+          {paymentList.length === 0 ? (
+            <Text style={[styles.emptyText, { paddingHorizontal: 14 }]}>No payment history yet</Text>
           ) : (
-            payments.map((p) => (
-              <View key={p._id} style={styles.paymentCard}>
-                <View style={styles.paymentCardTop}>
-                  <View style={styles.riderAvatar}>
-                    <Text style={styles.riderAvatarText}>{p.riderName.charAt(0).toUpperCase()}</Text>
+            paymentList.slice(0, 8).map((p, i) => {
+              const isLast = i === Math.min(paymentList.length, 8) - 1;
+              const date = new Date(p._creationTime);
+              return (
+                <View key={p._id} style={[styles.historyRow, isLast && styles.historyRowLast]}>
+                  <View style={styles.colBatch}>
+                    <Text style={styles.historyCell}>{batchId(p._id)}</Text>
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.riderName}>{p.riderName}</Text>
-                    <Text style={styles.riderVehicle}>{p.riderVehicle}</Text>
+                  <View style={styles.colDate}>
+                    <Text style={styles.historyCell}>
+                      {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </Text>
+                    <Text style={styles.historyCellSub}>{date.getFullYear()}</Text>
                   </View>
-                  <Text style={styles.amountText}>{formatAmount(p.amount, p.currency)}</Text>
-                </View>
-                <View style={styles.paymentMeta}>
-                  <View style={[styles.statusPill, { backgroundColor: p.status === "paid" ? t.successLight : t.warningLight }]}>
-                    <Text style={[styles.statusText, { color: p.status === "paid" ? t.success : t.warning }]}>
-                      {p.status.toUpperCase()}
+                  <View style={styles.colCount}>
+                    <Text style={styles.historyCell}>{p.riderName.split(" ")[0]}</Text>
+                  </View>
+                  <View style={styles.colAmount}>
+                    <Text style={[styles.historyCell, { textAlign: "right" }]}>
+                      ${p.amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </Text>
                   </View>
-                  {p.note && <Text style={styles.paymentNote} numberOfLines={1}>{p.note}</Text>}
-                  <Text style={styles.paymentDate}>
-                    {new Date(p._creationTime).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </Text>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>
 
-      <Modal visible={showModal} transparent animationType="slide">
+      {/* ── Pay modal ── */}
+      <Modal visible={!!payTarget} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Pay a Rider</Text>
-            <Text style={styles.modalSubtitle}>Record a payment from your fleet account</Text>
-
-            <Text style={styles.fieldLabel}>RIDER</Text>
-            <TouchableOpacity
-              style={styles.riderPickerBtn}
-              onPress={() => setShowRiderPicker(!showRiderPicker)}
-            >
-              <Text style={[styles.riderPickerText, !selectedRider && styles.riderPickerPlaceholder]}>
-                {selectedRider ? `${selectedRider.name} · ${selectedRider.vehicleType}` : "Select a rider..."}
-              </Text>
-              <Ionicons name={showRiderPicker ? "chevron-up" : "chevron-down"} size={16} color={t.textSecondary} />
-            </TouchableOpacity>
-
-            {showRiderPicker && (
-              <View style={styles.riderDropdown}>
-                {riders.filter((r) => r.isActive).map((r) => (
-                  <TouchableOpacity
-                    key={r._id}
-                    style={styles.riderDropdownItem}
-                    onPress={() => { setSelectedRiderId(r._id); setShowRiderPicker(false); }}
-                  >
-                    <View style={styles.riderDropdownItemAvatar}>
-                      <Text style={{ fontSize: 13, fontWeight: "700", color: t.text }}>
-                        {r.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View>
-                      <Text style={styles.riderDropdownItemText}>{r.name}</Text>
-                      <Text style={styles.riderDropdownItemSub}>{r.vehicleType} · {r.licensePlate}</Text>
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
+            <Text style={styles.modalTitle}>Pay Rider</Text>
+            <Text style={styles.modalRiderName}>{payTarget?.name}</Text>
 
             <Text style={styles.fieldLabel}>CURRENCY</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-              <View style={styles.currencyScroll}>
+              <View style={styles.currencyRow}>
                 {CURRENCIES.map((c) => (
                   <TouchableOpacity
                     key={c}
@@ -429,33 +418,30 @@ export default function PaymentsScreen() {
               onChangeText={setAmount}
               keyboardType="decimal-pad"
               placeholderTextColor={t.placeholder}
+              autoFocus
             />
 
             <Text style={styles.fieldLabel}>NOTE (OPTIONAL)</Text>
             <TextInput
               style={styles.noteInput}
-              placeholder="e.g. Weekly earnings, Trip bonus..."
+              placeholder="Weekly earnings, bonus..."
               value={note}
               onChangeText={setNote}
-              multiline
               placeholderTextColor={t.placeholder}
             />
 
             <TouchableOpacity
-              style={[styles.submitBtn, submitting && styles.submitBtnDisabled]}
-              onPress={handleSubmit}
-              disabled={submitting}
+              style={[styles.primaryBtn, paying && { opacity: 0.5 }]}
+              onPress={handlePay}
+              disabled={paying}
             >
-              {submitting ? (
+              {paying ? (
                 <ActivityIndicator color={t.bg} />
               ) : (
-                <>
-                  <Ionicons name="send-outline" size={18} color={t.bg} />
-                  <Text style={styles.submitBtnText}>Record Payment</Text>
-                </>
+                <Text style={styles.primaryBtnText}>Record Payment</Text>
               )}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={closeModal}>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setPayTarget(null)}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
@@ -464,11 +450,14 @@ export default function PaymentsScreen() {
     </View>
   );
 
-  if (isMobile) return content;
-  return (
-    <View style={styles.wrapper}>
-      <OwnerSidebar active="payments" />
-      {content}
-    </View>
-  );
+  if (!isMobile) {
+    return (
+      <View style={styles.wrapper}>
+        <OwnerSidebar active="payments" />
+        {content}
+      </View>
+    );
+  }
+
+  return content;
 }
