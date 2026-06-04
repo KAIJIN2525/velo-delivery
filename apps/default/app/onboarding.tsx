@@ -7,12 +7,13 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useTheme, type Theme } from "../lib/theme";
+import { useToast } from "../lib/toast";
 
 type Role = "owner" | "rider" | "customer";
 type VehicleType = "bike" | "scooter" | "car" | "van";
@@ -143,6 +144,8 @@ function createStyles(t: Theme) {
 
 export default function OnboardingScreen() {
   const createProfile = useMutation(api.userProfiles.createProfile);
+  const router = useRouter();
+  const toast = useToast();
   const [step, setStep] = useState<"role" | "details">("role");
   const [role, setRole] = useState<Role | null>(null);
   const [name, setName] = useState("");
@@ -155,16 +158,14 @@ export default function OnboardingScreen() {
   const styles = useMemo(() => createStyles(t), [t]);
 
   async function handleSubmit() {
-    if (!role || !name.trim() || !phone.trim()) {
-      Alert.alert("Error", "Please fill in all required fields");
-      return;
-    }
+    if (!role || !name.trim()) { toast.error("Please enter your full name."); return; }
+    if (!phone.trim())         { toast.error("Please enter your phone number."); return; }
     if (role === "rider" && !licensePlate.trim()) {
-      Alert.alert("Error", "Please enter your license plate");
+      toast.error("Please enter your vehicle license plate.");
       return;
     }
     if (role === "rider" && !inviteCode.trim()) {
-      Alert.alert("Invite Required", "Riders need an invite code from a business owner to join their fleet.");
+      toast.error("Riders need an invite code from a business owner.");
       return;
     }
     setLoading(true);
@@ -179,8 +180,16 @@ export default function OnboardingScreen() {
           inviteCode: inviteCode.trim().toUpperCase(),
         }),
       });
+      const roleLabel = role === "owner" ? "Business Owner" : role === "rider" ? "Rider" : "Customer";
+      toast.success(`Welcome to Velo, ${name.split(" ")[0]}! Setting up your ${roleLabel} account…`);
+      router.replace("/");
     } catch (e: unknown) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to create profile");
+      const msg = e instanceof Error ? e.message : "Failed to create profile";
+      if (msg.toLowerCase().includes("invite") || msg.toLowerCase().includes("code")) {
+        toast.error("Invalid invite code. Ask your fleet owner for a new one.");
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setLoading(false);
     }

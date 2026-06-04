@@ -61,8 +61,7 @@
     "expo-location": "~55.1.10",
     "react-native-maps": "^1.27.2",
     "expo-clipboard": "~55.0.13",
-    "expo-build-properties": "~0.14.0",
-    "expo-updates": "~0.30.0"
+    "expo-build-properties": "~0.14.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
