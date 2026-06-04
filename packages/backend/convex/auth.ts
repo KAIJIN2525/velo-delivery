@@ -11,9 +11,6 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     providers: [Google, GitHub, Apple, Password, Anonymous],
     callbacks: {
         async redirect({ redirectTo }) {
-            // SITE_URL may be undefined during the brief pre-provisioning window
-            // before Bloom writes the domain vars; nullish-coalesce to "" so the
-            // branches below still produce a sensible (relative) redirect.
             const siteUrl = (env.SITE_URL ?? "").replace(/\/$/, "");
             if (redirectTo.startsWith("/") || redirectTo.startsWith("?")) {
                 return `${siteUrl}${redirectTo}`;
