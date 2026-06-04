@@ -1,12 +1,13 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
   useWindowDimensions,
   Platform,
+  ScrollView,
+  Animated,
 } from "react-native";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -14,271 +15,463 @@ import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 
-// react-native-maps only works on native (iOS/Android), not web
+// ─── react-native-maps (native only) ─────────────────────────────────────────
 let MapView: React.ComponentType<{
+  ref?: React.Ref<any>;
   style?: object;
-  initialRegion?: object;
   region?: object;
+  initialRegion?: object;
+  customMapStyle?: object[];
+  onPress?: () => void;
   children?: React.ReactNode;
 }> | null = null;
 let Marker: React.ComponentType<{
   coordinate: { latitude: number; longitude: number };
-  title?: string;
-  description?: string;
-  pinColor?: string;
+  anchor?: { x: number; y: number };
+  onPress?: () => void;
+  children?: React.ReactNode;
 }> | null = null;
-
 if (Platform.OS !== "web") {
   const maps = require("react-native-maps");
   MapView = maps.default;
   Marker = maps.Marker;
 }
 
+// ─── Custom map style (dark architectural — gray base, white roads) ───────────
+const VELO_MAP_STYLE = [
+  { elementType: "geometry", stylers: [{ color: "#5c5c5c" }] },
+  { elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#5a5a5a" }] },
+  { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: "#525252" }] },
+  { featureType: "road", elementType: "geometry.fill", stylers: [{ color: "#f0f0f0" }] },
+  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#f0f0f0" }, { weight: 0.3 }] },
+  { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#ffffff" }] },
+  { featureType: "road.arterial", elementType: "geometry.fill", stylers: [{ color: "#e0e0e0" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#383838" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#888888" }, { weight: 0.4 }] },
+];
+
+// ─── Status config ────────────────────────────────────────────────────────────
+function riderStatus(status: string) {
+  if (status === "available") return { label: "ACTIVE",    color: "#22C55E" };
+  if (status === "busy")      return { label: "ON TRIP",   color: "#F59E0B" };
+  return                             { label: "OFFLINE",   color: "#9CA3AF" };
+}
+
 function createStyles(t: Theme) {
   return StyleSheet.create({
-    wrapper: { flex: 1, flexDirection: "row", backgroundColor: t.bg },
-    main: { flex: 1, backgroundColor: t.bgSecondary },
+    root: { flex: 1 },
+    wrapperDesktop: { flex: 1, flexDirection: "row" },
+    mapContainer: { flex: 1, position: "relative" },
+    map: { ...StyleSheet.absoluteFillObject },
+    mapPlaceholder: {
+      ...StyleSheet.absoluteFillObject,
+      backgroundColor: "#5c5c5c",
+      alignItems: "center", justifyContent: "center",
+    },
+
+    // Top header overlay
     header: {
-      backgroundColor: t.bg,
-      paddingHorizontal: 20,
-      paddingTop: 52,
-      paddingBottom: 16,
-      borderBottomWidth: 1,
-      borderBottomColor: t.border,
+      position: "absolute", top: 0, left: 0, right: 0, zIndex: 10,
+      backgroundColor: "#000000",
       flexDirection: "row",
       justifyContent: "space-between",
-      alignItems: "flex-start",
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingTop: 52,
+      paddingBottom: 14,
     },
-    pageTitle: { fontSize: 22, fontWeight: "800", color: t.text, letterSpacing: -0.5 },
-    pageSubtitle: { fontSize: 13, color: t.textSecondary, marginTop: 2 },
-    filterRow: { flexDirection: "row", gap: 6, marginTop: 4 },
+    headerLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+    headerBrand: { color: "#FFFFFF", fontSize: 16, fontWeight: "900", letterSpacing: 1 },
+    headerRight: { flexDirection: "row", alignItems: "center", gap: 14 },
+
+    // Filter toggle (top-left below header)
     filterBtn: {
-      borderRadius: 100,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderWidth: 1,
-      borderColor: t.border,
-      backgroundColor: t.surface,
+      position: "absolute", left: 14, zIndex: 10,
+      width: 48, height: 48, borderRadius: 12,
+      backgroundColor: "#000000",
+      alignItems: "center", justifyContent: "center",
     },
-    filterBtnActive: { backgroundColor: t.text, borderColor: t.text },
-    filterBtnText: { fontSize: 12, color: t.textSecondary, fontWeight: "500" },
-    filterBtnTextActive: { color: t.bg, fontWeight: "700" },
-    mapContainer: {
-      height: 260,
-      marginHorizontal: 16,
-      marginTop: 16,
-      borderRadius: 16,
-      overflow: "hidden",
-      borderWidth: 1,
-      borderColor: t.border,
-    },
-    mapPlaceholder: {
-      height: 260,
-      backgroundColor: t.bgTertiary,
-      alignItems: "center",
-      justifyContent: "center",
-      marginHorizontal: 16,
-      marginTop: 16,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: t.border,
+
+    // Zoom controls (right side)
+    zoomControls: {
+      position: "absolute", right: 14, zIndex: 10,
       gap: 6,
     },
-    mapText: { fontSize: 15, fontWeight: "600", color: t.text },
-    mapSub: { fontSize: 13, color: t.textSecondary },
-    riderCount: {
-      position: "absolute",
-      top: 12,
-      right: 12,
-      backgroundColor: t.text,
-      borderRadius: 100,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+    zoomBtn: {
+      width: 44, height: 44, borderRadius: 10,
+      backgroundColor: "#FFFFFF",
+      alignItems: "center", justifyContent: "center",
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: 0.15,
+      shadowRadius: 4,
+      elevation: 3,
     },
-    riderCountText: { fontSize: 12, fontWeight: "700", color: t.bg },
-    list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 10 },
-    riderCard: {
+    zoomBtnText: { fontSize: 22, fontWeight: "300", color: "#000000", lineHeight: 26 },
+
+    // Custom rider marker
+    riderMarker: {
+      width: 50, height: 50, borderRadius: 13,
+      backgroundColor: "#000000",
+      alignItems: "center", justifyContent: "center",
+      borderWidth: 2.5, borderColor: "#FFFFFF",
+    },
+
+    // Rider list panel (slide from left)
+    listPanel: {
+      position: "absolute", left: 0, top: 0, bottom: 0, zIndex: 20,
+      width: 260,
       backgroundColor: t.surface,
-      borderRadius: 14,
-      padding: 16,
-      borderWidth: 1,
-      borderColor: t.border,
+      borderRightWidth: 1, borderRightColor: t.border,
     },
-    riderHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 10 },
-    avatar: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      backgroundColor: t.bgTertiary,
-      alignItems: "center",
-      justifyContent: "center",
+    listPanelHeader: {
+      paddingHorizontal: 16, paddingTop: 60, paddingBottom: 14,
+      borderBottomWidth: 1, borderBottomColor: t.border,
+      flexDirection: "row", justifyContent: "space-between", alignItems: "center",
     },
-    avatarText: { fontWeight: "700", color: t.text, fontSize: 15 },
-    riderName: { flex: 1, fontSize: 14, fontWeight: "700", color: t.text },
-    riderVehicle: { fontSize: 12, color: t.textSecondary, marginTop: 2 },
-    statusPill: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 5,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 100,
+    listPanelTitle: { fontSize: 16, fontWeight: "700", color: t.text },
+    listPanelItem: {
+      flexDirection: "row", alignItems: "center",
+      paddingHorizontal: 16, paddingVertical: 13,
+      borderBottomWidth: 1, borderBottomColor: t.border,
+      gap: 12,
     },
-    statusDot: { width: 6, height: 6, borderRadius: 3 },
-    statusText: { fontSize: 11, fontWeight: "700" },
-    locationRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      backgroundColor: t.bgSecondary,
-      borderRadius: 8,
-      padding: 10,
+    listPanelAvatar: {
+      width: 36, height: 36, borderRadius: 10,
+      backgroundColor: t.bgTertiary, alignItems: "center", justifyContent: "center",
     },
-    locationText: { fontSize: 12, color: t.textSecondary },
-    noLocation: { fontSize: 12, color: t.textTertiary, fontStyle: "italic" },
-    emptyState: { alignItems: "center", paddingVertical: 48 },
-    emptyText: { color: t.textTertiary, fontSize: 14, marginTop: 8 },
+    listPanelAvatarText: { fontSize: 14, fontWeight: "800", color: t.text },
+    listPanelName: { fontSize: 13, fontWeight: "600", color: t.text },
+    listPanelSub: { fontSize: 12, color: t.textSecondary, marginTop: 1 },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+
+    // Rider detail bottom sheet
+    detailSheet: {
+      position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 30,
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 20, borderTopRightRadius: 20,
+      borderTopWidth: 1, borderColor: t.border,
+      paddingBottom: 24,
+    },
+    detailHandle: {
+      width: 40, height: 4, backgroundColor: t.border,
+      borderRadius: 2, alignSelf: "center", marginTop: 12, marginBottom: 16,
+    },
+    detailHeader: {
+      flexDirection: "row", alignItems: "center",
+      paddingHorizontal: 20, gap: 14, marginBottom: 16,
+    },
+    detailAvatar: {
+      width: 54, height: 54, borderRadius: 13,
+      backgroundColor: "#1A1A1A", alignItems: "center", justifyContent: "center",
+    },
+    detailAvatarText: { fontSize: 20, fontWeight: "800", color: "#FFFFFF" },
+    detailName: { fontSize: 18, fontWeight: "800", color: t.text },
+    detailSub: { fontSize: 13, color: t.textSecondary, marginTop: 2 },
+    detailBadge: {
+      borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4,
+      marginTop: 5, alignSelf: "flex-start",
+    },
+    detailBadgeText: { fontSize: 11, fontWeight: "800" },
+    detailDivider: { height: 1, backgroundColor: t.border, marginHorizontal: 20, marginBottom: 14 },
+    detailSection: { paddingHorizontal: 20, gap: 10 },
+    detailRow: {
+      flexDirection: "row", alignItems: "flex-start",
+      backgroundColor: t.bgSecondary, borderRadius: 10, padding: 12, gap: 10,
+    },
+    detailRowLabel: { fontSize: 10, fontWeight: "700", color: t.textSecondary, letterSpacing: 0.5, marginBottom: 3 },
+    detailRowValue: { fontSize: 13, fontWeight: "500", color: t.text },
+    noTripText: { fontSize: 13, color: t.textSecondary, textAlign: "center", paddingVertical: 12 },
+    detailMetaRow: {
+      flexDirection: "row", paddingHorizontal: 20, gap: 10, marginTop: 10,
+    },
+    detailMetaBox: {
+      flex: 1, backgroundColor: t.bgSecondary, borderRadius: 10, padding: 12, alignItems: "center",
+    },
+    detailMetaValue: { fontSize: 16, fontWeight: "800", color: t.text },
+    detailMetaLabel: { fontSize: 10, fontWeight: "600", color: t.textSecondary, marginTop: 3 },
+    closeBtn: {
+      position: "absolute", top: 12, right: 16,
+      width: 32, height: 32, borderRadius: 16,
+      backgroundColor: t.bgTertiary, alignItems: "center", justifyContent: "center",
+    },
   });
 }
 
-function getMapRegion(riders: { currentLatitude?: number; currentLongitude?: number }[]) {
-  const located = riders.filter((r) => r.currentLatitude && r.currentLongitude);
-  if (located.length === 0) {
-    return { latitude: 6.5244, longitude: 3.3792, latitudeDelta: 0.15, longitudeDelta: 0.15 }; // Default: Lagos
-  }
-  const lats = located.map((r) => r.currentLatitude!);
-  const lngs = located.map((r) => r.currentLongitude!);
-  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs), maxLng = Math.max(...lngs);
-  return {
-    latitude: (minLat + maxLat) / 2,
-    longitude: (minLng + maxLng) / 2,
-    latitudeDelta: Math.max(maxLat - minLat + 0.02, 0.05),
-    longitudeDelta: Math.max(maxLng - minLng + 0.02, 0.05),
-  };
-}
+// ─── Avatar colour ────────────────────────────────────────────────────────────
+const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A"];
+function avatarColor(name: string) { return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]; }
 
-const STATUS_MARKER_COLORS: Record<string, string> = {
-  available: "#16A34A",
-  busy: "#D97706",
-  offline: "#9CA3AF",
-};
-
+// ─── Main component ───────────────────────────────────────────────────────────
 export default function TrackingScreen() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const isMobile = width < 768;
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
 
-  const riders = useQuery(api.riders.listAll) ?? [];
-  const [filterBusy, setFilterBusy] = useState(false);
+  const riders     = useQuery(api.riders.listAll) ?? [];
+  const allTrips   = useQuery(api.trips.listAll) ?? [];
 
-  const displayRiders = filterBusy
-    ? riders.filter((r) => r.status === "busy")
-    : riders.filter((r) => r.isActive);
+  const [showList, setShowList]           = useState(false);
+  const [selectedRider, setSelectedRider] = useState<(typeof riders)[0] | null>(null);
+  const [region, setRegion]               = useState(() => {
+    const located = riders.filter((r) => r.currentLatitude && r.currentLongitude);
+    if (located.length) {
+      return { latitude: located[0].currentLatitude!, longitude: located[0].currentLongitude!, latitudeDelta: 0.08, longitudeDelta: 0.08 };
+    }
+    return { latitude: 6.5244, longitude: 3.3792, latitudeDelta: 0.08, longitudeDelta: 0.08 };
+  });
 
-  const mapRegion = getMapRegion(displayRiders);
-  const locatedRiders = displayRiders.filter((r) => r.currentLatitude && r.currentLongitude);
+  const activeRiders = riders.filter((r) => r.isActive);
+  const locatedRiders = activeRiders.filter((r) => r.currentLatitude && r.currentLongitude);
 
-  const mapElement = Platform.OS !== "web" && MapView && Marker ? (
+  function getActiveTrip(riderId: string) {
+    return allTrips.find((t: Record<string, unknown>) =>
+      t.assignedRiderId === riderId &&
+      ["assigned", "picked_up", "in_transit"].includes(t.status as string)
+    ) as Record<string, unknown> | undefined;
+  }
+
+  // Header top offset (below the map header)
+  const HEADER_H = 100;
+  const SIDE_PAD = 14;
+
+  const mapContent = (
     <View style={styles.mapContainer}>
-      <MapView style={{ flex: 1 }} initialRegion={mapRegion} region={mapRegion}>
-        {locatedRiders.map((rider) => (
-          <Marker
-            key={rider._id}
-            coordinate={{ latitude: rider.currentLatitude!, longitude: rider.currentLongitude! }}
-            title={rider.name}
-            description={`${rider.vehicleType} · ${rider.status}`}
-            pinColor={STATUS_MARKER_COLORS[rider.status] ?? "#9CA3AF"}
-          />
-        ))}
-      </MapView>
-      <View style={styles.riderCount}>
-        <Text style={styles.riderCountText}>{locatedRiders.length} online</Text>
-      </View>
-    </View>
-  ) : (
-    <View style={styles.mapPlaceholder}>
-      <Ionicons name="map-outline" size={40} color={t.textTertiary} />
-      <Text style={styles.mapText}>Live Map View</Text>
-      <Text style={styles.mapSub}>{locatedRiders.length} riders broadcasting location</Text>
-    </View>
-  );
+      {/* Full-screen map */}
+      {Platform.OS !== "web" && MapView && Marker ? (
+        <MapView
+          style={styles.map}
+          region={region}
+          customMapStyle={VELO_MAP_STYLE}
+          onPress={() => { setSelectedRider(null); setShowList(false); }}
+        >
+          {locatedRiders.map((rider) => (
+            <Marker
+              key={rider._id}
+              coordinate={{ latitude: rider.currentLatitude!, longitude: rider.currentLongitude! }}
+              anchor={{ x: 0.5, y: 0.5 }}
+              onPress={() => { setSelectedRider(rider); setShowList(false); }}
+            >
+              <View style={styles.riderMarker}>
+                <Ionicons name="bicycle" size={20} color="#FFFFFF" />
+              </View>
+            </Marker>
+          ))}
+        </MapView>
+      ) : (
+        <View style={styles.mapPlaceholder}>
+          <Ionicons name="map-outline" size={48} color="rgba(255,255,255,0.2)" />
+          <Text style={{ color: "rgba(255,255,255,0.4)", fontSize: 13, marginTop: 8 }}>
+            {locatedRiders.length} rider{locatedRiders.length !== 1 ? "s" : ""} active
+          </Text>
+        </View>
+      )}
 
-  const content = (
-    <View style={styles.main}>
+      {/* Top header overlay */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.pageTitle}>Live Tracking</Text>
-          <Text style={styles.pageSubtitle}>{riders.filter((r) => r.status !== "offline").length} riders online</Text>
+        <View style={styles.headerLeft}>
+          <Ionicons name="bus-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.headerBrand}>VELO</Text>
         </View>
-        <View style={styles.filterRow}>
-          <TouchableOpacity
-            style={[styles.filterBtn, !filterBusy && styles.filterBtnActive]}
-            onPress={() => setFilterBusy(false)}
-          >
-            <Text style={[styles.filterBtnText, !filterBusy && styles.filterBtnTextActive]}>All Active</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.filterBtn, filterBusy && styles.filterBtnActive]}
-            onPress={() => setFilterBusy(true)}
-          >
-            <Text style={[styles.filterBtnText, filterBusy && styles.filterBtnTextActive]}>Busy Only</Text>
-          </TouchableOpacity>
+        <View style={styles.headerRight}>
+          <Ionicons name="search-outline" size={22} color="#FFFFFF" />
+          <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
         </View>
       </View>
 
-      {mapElement}
+      {/* Filter / list button (left) */}
+      <TouchableOpacity
+        style={[styles.filterBtn, { top: HEADER_H }]}
+        onPress={() => { setShowList(!showList); setSelectedRider(null); }}
+      >
+        <Ionicons name={showList ? "close-outline" : "list-outline"} size={22} color="#FFFFFF" />
+      </TouchableOpacity>
 
-      <ScrollView contentContainerStyle={styles.list}>
-        {displayRiders.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="bicycle-outline" size={36} color={t.textTertiary} />
-            <Text style={styles.emptyText}>No riders online</Text>
+      {/* Zoom controls (right) */}
+      <View style={[styles.zoomControls, { top: HEADER_H }]}>
+        <TouchableOpacity
+          style={styles.zoomBtn}
+          onPress={() => setRegion((r) => ({ ...r, latitudeDelta: r.latitudeDelta / 1.5, longitudeDelta: r.longitudeDelta / 1.5 }))}
+        >
+          <Text style={styles.zoomBtnText}>+</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.zoomBtn}
+          onPress={() => setRegion((r) => ({ ...r, latitudeDelta: r.latitudeDelta * 1.5, longitudeDelta: r.longitudeDelta * 1.5 }))}
+        >
+          <Text style={styles.zoomBtnText}>−</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.zoomBtn}
+          onPress={() => {
+            if (locatedRiders.length > 0) {
+              setRegion({ latitude: locatedRiders[0].currentLatitude!, longitude: locatedRiders[0].currentLongitude!, latitudeDelta: 0.04, longitudeDelta: 0.04 });
+            }
+          }}
+        >
+          <Ionicons name="locate-outline" size={18} color="#000000" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Rider list panel (slides in from left) */}
+      {showList && (
+        <View style={styles.listPanel}>
+          <View style={styles.listPanelHeader}>
+            <Text style={styles.listPanelTitle}>
+              {activeRiders.length} Active Rider{activeRiders.length !== 1 ? "s" : ""}
+            </Text>
+            <TouchableOpacity onPress={() => setShowList(false)}>
+              <Ionicons name="close" size={20} color={t.text} />
+            </TouchableOpacity>
           </View>
-        ) : (
-          displayRiders.map((rider) => {
-            const badge = statusBadge(rider.status, t);
-            return (
-              <View key={rider._id} style={styles.riderCard}>
-                <View style={styles.riderHeader}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>{rider.name.charAt(0).toUpperCase()}</Text>
+          <ScrollView>
+            {activeRiders.map((rider) => {
+              const sc = riderStatus(rider.status);
+              const initials = rider.name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+              return (
+                <TouchableOpacity
+                  key={rider._id}
+                  style={styles.listPanelItem}
+                  onPress={() => { setSelectedRider(rider); setShowList(false); }}
+                >
+                  <View style={[styles.listPanelAvatar, { backgroundColor: avatarColor(rider.name) }]}>
+                    <Text style={styles.listPanelAvatarText}>{initials}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.riderName}>{rider.name}</Text>
-                    <Text style={styles.riderVehicle}>{rider.vehicleType} · {rider.licensePlate}</Text>
+                    <Text style={styles.listPanelName}>{rider.name}</Text>
+                    <Text style={styles.listPanelSub}>{rider.vehicleType} · {rider.licensePlate}</Text>
                   </View>
-                  <View style={[styles.statusPill, { backgroundColor: badge.bg }]}>
-                    <View style={[styles.statusDot, { backgroundColor: badge.text }]} />
-                    <Text style={[styles.statusText, { color: badge.text }]}>
-                      {rider.status.toUpperCase()}
-                    </Text>
-                  </View>
-                </View>
-                {rider.currentLatitude && rider.currentLongitude ? (
-                  <View style={styles.locationRow}>
-                    <Ionicons name="location-outline" size={14} color={t.textSecondary} />
-                    <Text style={styles.locationText}>
-                      {rider.currentLatitude.toFixed(5)}, {rider.currentLongitude.toFixed(5)}
-                    </Text>
-                  </View>
-                ) : (
-                  <Text style={styles.noLocation}>Location not broadcasting</Text>
-                )}
+                  <View style={[styles.statusDot, { backgroundColor: sc.color }]} />
+                </TouchableOpacity>
+              );
+            })}
+            {activeRiders.length === 0 && (
+              <View style={{ padding: 24, alignItems: "center" }}>
+                <Text style={{ color: t.textSecondary, fontSize: 13 }}>No active riders</Text>
               </View>
-            );
-          })
-        )}
-      </ScrollView>
+            )}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Rider detail bottom sheet */}
+      {selectedRider && (
+        <RiderDetailSheet
+          rider={selectedRider}
+          activeTrip={getActiveTrip(selectedRider._id)}
+          styles={styles}
+          t={t}
+          onClose={() => setSelectedRider(null)}
+        />
+      )}
     </View>
   );
 
-  if (isMobile) return content;
+  if (!isMobile) {
+    return (
+      <View style={styles.wrapperDesktop}>
+        <OwnerSidebar active="tracking" />
+        {mapContent}
+      </View>
+    );
+  }
+
+  return <View style={styles.root}>{mapContent}</View>;
+}
+
+// ─── Rider detail bottom sheet ────────────────────────────────────────────────
+function RiderDetailSheet({
+  rider,
+  activeTrip,
+  styles,
+  t,
+  onClose,
+}: {
+  rider: Record<string, unknown>;
+  activeTrip: Record<string, unknown> | undefined;
+  styles: ReturnType<typeof createStyles>;
+  t: Theme;
+  onClose: () => void;
+}) {
+  const sc = riderStatus(rider.status as string);
+  const badge = { bg: sc.color + "22", text: sc.color };
+  const initials = (rider.name as string).split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
+
   return (
-    <View style={styles.wrapper}>
-      <OwnerSidebar active="tracking" />
-      {content}
+    <View style={styles.detailSheet}>
+      <View style={styles.detailHandle} />
+      <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+        <Ionicons name="close" size={16} color={t.text} />
+      </TouchableOpacity>
+
+      {/* Rider identity */}
+      <View style={styles.detailHeader}>
+        <View style={[styles.detailAvatar, { backgroundColor: avatarColor(rider.name as string) }]}>
+          <Text style={styles.detailAvatarText}>{initials}</Text>
+        </View>
+        <View>
+          <Text style={styles.detailName}>{rider.name as string}</Text>
+          <Text style={styles.detailSub}>
+            {(rider.vehicleType as string).charAt(0).toUpperCase() + (rider.vehicleType as string).slice(1)} · {rider.licensePlate as string}
+          </Text>
+          <View style={[styles.detailBadge, { backgroundColor: badge.bg }]}>
+            <Text style={[styles.detailBadgeText, { color: badge.text }]}>{sc.label}</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Stats */}
+      <View style={styles.detailMetaRow}>
+        <View style={styles.detailMetaBox}>
+          <Text style={styles.detailMetaValue}>★ {(rider.rating as number).toFixed(1)}</Text>
+          <Text style={styles.detailMetaLabel}>RATING</Text>
+        </View>
+        <View style={styles.detailMetaBox}>
+          <Text style={styles.detailMetaValue}>{rider.totalDeliveries as number}</Text>
+          <Text style={styles.detailMetaLabel}>DELIVERIES</Text>
+        </View>
+        {rider.currentLatitude ? (
+          <View style={styles.detailMetaBox}>
+            <Text style={styles.detailMetaValue}>LIVE</Text>
+            <Text style={styles.detailMetaLabel}>GPS</Text>
+          </View>
+        ) : (
+          <View style={styles.detailMetaBox}>
+            <Text style={styles.detailMetaValue}>—</Text>
+            <Text style={styles.detailMetaLabel}>GPS</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={[styles.detailDivider, { marginTop: 14 }]} />
+
+      {/* Active trip */}
+      <View style={styles.detailSection}>
+        {activeTrip ? (
+          <>
+            <View style={styles.detailRow}>
+              <Ionicons name="ellipse" size={10} color="#22C55E" style={{ marginTop: 1 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.detailRowLabel}>PICKUP</Text>
+                <Text style={styles.detailRowValue} numberOfLines={1}>{activeTrip.pickupAddress as string}</Text>
+              </View>
+            </View>
+            <View style={styles.detailRow}>
+              <Ionicons name="ellipse" size={10} color="#DC2626" style={{ marginTop: 1 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.detailRowLabel}>DROPOFF · {activeTrip.customerName as string}</Text>
+                <Text style={styles.detailRowValue} numberOfLines={1}>{activeTrip.dropoffAddress as string}</Text>
+              </View>
+            </View>
+          </>
+        ) : (
+          <Text style={styles.noTripText}>No active delivery</Text>
+        )}
+      </View>
     </View>
   );
 }
