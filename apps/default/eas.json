@@ -7,6 +7,9 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "android": {
+        "prebuildCommand": "npx expo prebuild --platform android && node plugins/patchGradle.js"
+      },
       "ios": {
         "simulator": true
       },
@@ -17,12 +20,18 @@
     "development:device": {
       "developmentClient": true,
       "distribution": "internal",
+      "android": {
+        "prebuildCommand": "npx expo prebuild --platform android && node plugins/patchGradle.js"
+      },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
     },
     "preview": {
       "distribution": "internal",
+      "android": {
+        "prebuildCommand": "npx expo prebuild --platform android && node plugins/patchGradle.js"
+      },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
@@ -30,6 +39,9 @@
     "production": {
       "autoIncrement": true,
       "distribution": "store",
+      "android": {
+        "prebuildCommand": "npx expo prebuild --platform android && node plugins/patchGradle.js"
+      },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
