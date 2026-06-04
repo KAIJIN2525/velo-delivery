@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   Platform,
   Animated,
+  Image,
 } from "react-native";
 import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
@@ -264,9 +265,9 @@ export default function OwnerDashboard() {
         </View>
         <View style={styles.topBarRight}>
           <Text style={styles.topBarName}>{profile?.name ?? "Owner"}</Text>
-          <View style={styles.topBarAvatar}>
+          <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>
             <Ionicons name="person-outline" size={16} color="#FFFFFF" />
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 

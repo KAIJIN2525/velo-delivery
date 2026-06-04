@@ -19,6 +19,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 
@@ -271,6 +272,7 @@ export default function RidersScreen() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
 
+  const router = useRouter();
   const riders     = useQuery(api.riders.listAll) ?? [];
   const invites    = useQuery(api.fleet.listMyInvites) ?? [];
   const toggleActive  = useMutation(api.riders.toggleActive);
@@ -361,9 +363,9 @@ export default function RidersScreen() {
         </View>
         <View style={styles.topBarRight}>
           <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
-          <View style={styles.topBarAvatar}>
+          <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>
             <Ionicons name="person-outline" size={16} color="#FFFFFF" />
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 
