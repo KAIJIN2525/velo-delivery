@@ -94,6 +94,11 @@
         }
       ]
     ],
+    "updates": {
+      "url": "https://u.expo.dev/07c602cc-ce1c-4d62-aa2d-07e11dae9855",
+      "enabled": true,
+      "fallbackToCacheTimeout": 0
+    },
     "experiments": {
       "typedRoutes": true
     },

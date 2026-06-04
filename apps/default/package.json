@@ -11,6 +11,8 @@
     "web": "expo start --web",
     "dev": "expo start",
     "lint": "expo lint",
+    "update:preview": "eas update --branch preview --message",
+    "update:production": "eas update --branch production --message",
     "build:dev:android": "eas build --platform android --profile development",
     "build:dev:ios": "eas build --platform ios --profile development",
     "build:dev:ios:device": "eas build --platform ios --profile development:device",
@@ -59,8 +61,8 @@
     "expo-location": "~55.1.10",
     "react-native-maps": "^1.27.2",
     "expo-clipboard": "~55.0.13",
-    "expo-dev-client": "~5.2.0",
-    "expo-build-properties": "~0.14.0"
+    "expo-build-properties": "~0.14.0",
+    "expo-updates": "~0.30.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

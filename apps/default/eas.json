@@ -5,24 +5,23 @@
   },
   "build": {
     "development": {
-      "developmentClient": true,
       "distribution": "internal",
-      "ios": {
-        "simulator": true
-      },
+      "channel": "development",
+      "ios": { "simulator": true },
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
     },
     "development:device": {
-      "developmentClient": true,
       "distribution": "internal",
+      "channel": "development",
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
     },
     "preview": {
       "distribution": "internal",
+      "channel": "preview",
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
@@ -30,6 +29,7 @@
     "production": {
       "autoIncrement": true,
       "distribution": "store",
+      "channel": "production",
       "env": {
         "EXPO_PUBLIC_CONVEX_URL": "https://clean-squirrel-812.convex.cloud"
       }
