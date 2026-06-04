@@ -166,8 +166,8 @@ export default function AuthScreen() {
           <View style={styles.logoMark}>
             <Text style={styles.logoLetter}>N</Text>
           </View>
-          <Text style={styles.appName}>Nexus</Text>
-          <Text style={styles.tagline}>Smart Delivery. Reimagined.</Text>
+          <Text style={styles.appName}>Velo</Text>
+          <Text style={styles.tagline}>Deliver faster. Track smarter.</Text>
         </View>
 
         <View style={styles.card}>

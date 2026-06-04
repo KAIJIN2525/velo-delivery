@@ -34,7 +34,7 @@ export default function OwnerSidebar({ active }: { active: string }) {
         <View style={styles.logoMark}>
           <Text style={styles.logoLetter}>N</Text>
         </View>
-        <Text style={styles.brandText}>Nexus</Text>
+        <Text style={styles.brandText}>Velo</Text>
       </View>
 
       <View style={styles.divider} />

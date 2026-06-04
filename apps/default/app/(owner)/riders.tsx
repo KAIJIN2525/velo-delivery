@@ -244,7 +244,7 @@ export default function RidersScreen() {
   }
 
   async function handleShareCode(code: string) {
-    const message = `Join my delivery fleet on Nexus! Sign up as a Rider and enter invite code: ${code}`;
+    const message = `Join my delivery fleet on Velo! Sign up as a Rider and enter invite code: ${code}`;
     if (Platform.OS === "web") { await handleCopyCode(code); return; }
     try { await Share.share({ message }); } catch { /* cancelled */ }
   }

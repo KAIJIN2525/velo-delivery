@@ -111,6 +111,12 @@ export default function RiderHistory() {
                     <Text style={styles.metaText}>{trip.actualDurationMinutes as number}min</Text>
                   </View>
                 )}
+                {!!(trip.deliveryPhotoId) && (
+                  <View style={styles.metaItem}>
+                    <Ionicons name="camera" size={12} color={t.success} />
+                    <Text style={[styles.metaText, { color: t.success }]}>Photo saved</Text>
+                  </View>
+                )}
               </View>
             </View>
           );

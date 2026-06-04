@@ -238,14 +238,35 @@ export default function RiderHome() {
   }, [activeTrip]);
 
   useEffect(() => {
+    if (Platform.OS === "web") return;
+    let subscription: Location.LocationSubscription | null = null;
+
     async function startTracking() {
-      if (Platform.OS === "web") return;
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== "granted") return;
+
+      // Send initial position immediately
       const loc = await Location.getCurrentPositionAsync({});
       updateLocation({ latitude: loc.coords.latitude, longitude: loc.coords.longitude });
+
+      // Then watch for updates every 7 seconds while moving
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.Balanced,
+          timeInterval: 7000,   // every 7 seconds
+          distanceInterval: 10, // or whenever moved 10 metres, whichever comes first
+        },
+        (position) => {
+          updateLocation({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+        }
+      );
     }
+
     startTracking();
+    return () => { subscription?.remove(); };
   }, []);
 
   async function handleTripAction(action: string) {

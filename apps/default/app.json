@@ -1,24 +1,24 @@
 {
   "expo": {
-    "name": "Nexus",
-    "slug": "nexus-delivery",
+    "name": "Velo",
+    "slug": "velo-delivery",
     "version": "1.0.0",
     "runtimeVersion": {
       "policy": "sdkVersion"
     },
     "orientation": "portrait",
     "icon": "../../assets/images/icon.png",
-    "scheme": "nexus",
+    "scheme": "velo",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nexusdelivery.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Nexus uses your location to update your position for real-time delivery tracking.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "Nexus uses your location in the background to keep your delivery route up to date.",
-        "NSCameraUsageDescription": "Nexus needs camera access to take delivery confirmation photos.",
-        "NSPhotoLibraryUsageDescription": "Nexus needs photo library access for delivery confirmation images."
+        "NSLocationWhenInUseUsageDescription": "Velo uses your location to update your position for real-time delivery tracking.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Velo uses your location in the background to keep your delivery route up to date.",
+        "NSCameraUsageDescription": "Velo needs camera access to take delivery confirmation photos.",
+        "NSPhotoLibraryUsageDescription": "Velo needs photo library access for delivery confirmation images."
       }
     },
     "android": {
@@ -66,8 +66,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Nexus uses your location to show your position on the dispatch map.",
-          "locationAlwaysAndWhenInUsePermission": "Nexus uses your location in the background to track your delivery route in real-time.",
+          "locationWhenInUsePermission": "Velo uses your location to show your position on the dispatch map.",
+          "locationAlwaysAndWhenInUsePermission": "Velo uses your location in the background to track your delivery route in real-time.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true
         }
@@ -75,8 +75,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Nexus to access your photos for delivery confirmation.",
-          "cameraPermission": "Allow Nexus to take delivery confirmation photos."
+          "photosPermission": "Allow Velo to access your photos for delivery confirmation.",
+          "cameraPermission": "Allow Velo to take delivery confirmation photos."
         }
       ],
       [

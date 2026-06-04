@@ -194,7 +194,7 @@ export default function OnboardingScreen() {
           <View style={styles.stepDot} />
         </View>
         <Text style={styles.heading}>Choose Your Role</Text>
-        <Text style={styles.subheading}>How will you use Nexus?</Text>
+        <Text style={styles.subheading}>How will you use Velo?</Text>
         {ROLES.map((r) => {
           const isActive = role === r.key;
           return (

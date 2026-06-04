@@ -312,7 +312,7 @@ async function enrichTrips(ctx: any, trips: any[]) {
     results.push({
       ...trip,
       customerName: customerProfile?.name ?? "Unknown",
-      customerPhone: customerProfile?.phone ?? "",
+      // customerPhone intentionally omitted — riders must not see customer phone numbers
       riderName: riderProfile?.name ?? null,
       riderCurrentLat: rider?.currentLatitude ?? null,
       riderCurrentLng: rider?.currentLongitude ?? null,
