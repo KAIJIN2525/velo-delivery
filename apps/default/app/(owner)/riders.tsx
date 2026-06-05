@@ -9,8 +9,6 @@ import {
   useWindowDimensions,
   Modal,
   TextInput,
-  Platform,
-  Share,
   ScrollView,
   ActivityIndicator,
 } from "react-native";
@@ -323,11 +321,6 @@ export default function RidersScreen() {
     setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 2000);
   }
 
-  async function handleShareCode(code: string) {
-    const message = `Join my delivery fleet on Velo! Sign up as a Rider and enter invite code: ${code}`;
-    if (Platform.OS === "web") { await handleCopyCode(code); return; }
-    try { await Share.share({ message }); } catch { /* cancelled */ }
-  }
 
   function closeInviteModal() {
     setShowInvite(false);
@@ -440,9 +433,6 @@ export default function RidersScreen() {
                           </Text>
                         )}
                       </View>
-                      <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleShareCode(inv.code)}>
-                        <Text style={styles.inviteActionText}>Share</Text>
-                      </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.inviteActionBtn, isCopied && { backgroundColor: t.successLight }]}
                         onPress={() => handleCopyCode(inv.code)}
@@ -453,10 +443,25 @@ export default function RidersScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.inviteRevokeBtn}
-                        onPress={() => Alert.alert("Revoke?", "This code will stop working.", [
-                          { text: "Cancel", style: "cancel" },
-                          { text: "Revoke", style: "destructive", onPress: () => revokeInvite({ inviteId: inv._id }) },
-                        ])}
+                        onPress={() => Alert.alert(
+                          "Revoke Invite?",
+                          `The code ${inv.code} for ${inv.inviteeName ?? "this rider"} will stop working immediately.`,
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Revoke",
+                              style: "destructive",
+                              onPress: async () => {
+                                try {
+                                  await revokeInvite({ inviteId: inv._id });
+                                  toast.success("Invite revoked successfully.");
+                                } catch (e: unknown) {
+                                  toast.error(e instanceof Error ? e.message : "Failed to revoke invite.");
+                                }
+                              },
+                            },
+                          ]
+                        )}
                       >
                         <Text style={styles.inviteRevokeText}>Revoke</Text>
                       </TouchableOpacity>
@@ -562,9 +567,6 @@ export default function RidersScreen() {
                     <Text style={[styles.modalSecondaryText, copiedCode === generatedCode && { color: t.success }]}>
                       {copiedCode === generatedCode ? "Copied!" : "Copy"}
                     </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => handleShareCode(generatedCode)}>
-                    <Text style={styles.modalSecondaryText}>Share</Text>
                   </TouchableOpacity>
                 </View>
                 <TouchableOpacity style={styles.modalPrimaryBtn} onPress={closeInviteModal}>
