@@ -10,6 +10,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 
@@ -131,6 +132,7 @@ export default function RiderProfile() {
   const rider = useQuery(api.riders.getMyRider);
   const earnings = useQuery(api.payments.getEarningsByRider);
   const { signOut } = useAuthActions();
+  const router = useRouter();
   const toast = useToast();
 
   const stars = Math.round(rider?.rating ?? 5);
@@ -207,13 +209,9 @@ export default function RiderProfile() {
 
       <TouchableOpacity
         style={styles.signOutBtn}
-        onPress={async () => {
-          try {
-            toast.info("Signing out…");
-            await signOut();
-          } catch {
-            toast.error("Sign out failed. Please try again.");
-          }
+        onPress={() => {
+          router.replace("/auth");
+          signOut().catch(() => {});
         }}
       >
         <Ionicons name="log-out-outline" size={18} color={t.text} />

@@ -181,20 +181,18 @@ export default function OwnerProfile() {
     : new Date().getFullYear();
   const initials = name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
-  async function handleLogout() {
+  function handleLogout() {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Log Out",
         style: "destructive",
-        onPress: async () => {
-          try {
-            toast.info("Signing out…");
-            await signOut();
-            router.replace("/auth");
-          } catch {
-            toast.error("Sign out failed. Please try again.");
-          }
+        onPress: () => {
+          // Navigate first, then sign out.
+          // Awaiting signOut before navigating causes the component to
+          // unmount mid-promise and the navigation never fires.
+          router.replace("/auth");
+          signOut().catch(() => {});
         },
       },
     ]);

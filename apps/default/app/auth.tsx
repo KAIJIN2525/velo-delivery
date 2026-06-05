@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Modal,
 } from "react-native";
 import { useAuthActions } from "@convex-dev/auth/react";
+import { useConvexAuth } from "convex/react";
 import { useOAuthSignIn } from "../hooks/use-oauth-sign-in";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -135,6 +136,15 @@ export default function AuthScreen() {
   const styles = useMemo(() => createStyles(t), [t]);
   const router = useRouter();
   const toast = useToast();
+  const { isAuthenticated } = useConvexAuth();
+
+  // Navigate as soon as Convex confirms authentication — more reliable
+  // than calling router.replace() immediately after signIn() resolves.
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace("/");
+    }
+  }, [isAuthenticated]);
 
   // Forgot password state
   const [resetStep, setResetStep] = useState<ResetStep>("idle");
@@ -155,7 +165,6 @@ export default function AuthScreen() {
     try {
       await signIn("password", { email: email.trim(), password, flow });
       toast.success(flow === "signIn" ? "Welcome back!" : "Account created! Setting things up…");
-      router.replace("/");
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Authentication failed";
       if (msg.toLowerCase().includes("invalid") || msg.toLowerCase().includes("wrong")) {
@@ -173,7 +182,6 @@ export default function AuthScreen() {
     try {
       await signInWith("google");
       toast.success("Signed in with Google!");
-      router.replace("/");
     } catch {
       toast.error("Google sign-in failed. Make sure pop-ups are allowed.");
     }
@@ -184,7 +192,6 @@ export default function AuthScreen() {
     try {
       await signInWith("apple");
       toast.success("Signed in with Apple!");
-      router.replace("/");
     } catch {
       toast.error("Apple sign-in failed. Please try again.");
     }
@@ -196,7 +203,6 @@ export default function AuthScreen() {
     try {
       await signIn("anonymous");
       toast.info("Continuing as guest. You can set up your account later.");
-      router.replace("/");
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Failed to continue as guest");
     } finally { setLoading(false); }
