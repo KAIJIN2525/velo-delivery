@@ -13,7 +13,7 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.nexusdelivery.app",
+      "bundleIdentifier": "app.velodelivery",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Velo uses your location to update your position for real-time delivery tracking.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Velo uses your location in the background to keep your delivery route up to date.",
@@ -22,7 +22,7 @@
       }
     },
     "android": {
-      "package": "com.nexusdelivery.app",
+      "package": "app.velodelivery",
       "adaptiveIcon": {
         "foregroundImage": "../../assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"
@@ -40,7 +40,7 @@
       ],
       "config": {
         "googleMaps": {
-          "apiKey": "YOUR_ANDROID_GOOGLE_MAPS_API_KEY"
+          "apiKey": "AIzaSyB9vSdmhic2bQvCdGuvCYc65GzGjVfiuco"
         }
       }
     },
@@ -90,7 +90,7 @@
       [
         "react-native-maps",
         {
-          "googleMapsApiKey": "YOUR_ANDROID_GOOGLE_MAPS_API_KEY"
+          "googleMapsApiKey": "AIzaSyB9vSdmhic2bQvCdGuvCYc65GzGjVfiuco"
         }
       ]
     ],
