@@ -174,7 +174,7 @@ export const createTrip = mutation({
     }
 
     const customer = await ctx.db.get(args.customerId);
-    if (customer) {
+    if (customer && customer.userId) {
       await ctx.db.insert("notifications", {
         userId: customer.userId,
         tripId,
@@ -230,7 +230,7 @@ export const updateStatus = mutation({
       delivered: "Your package has been delivered!",
       cancelled: "Your trip has been cancelled.",
     };
-    if (customer && msgMap[args.status]) {
+    if (customer && customer.userId && msgMap[args.status]) {
       await ctx.db.insert("notifications", {
         userId: customer.userId,
         tripId: args.tripId,

@@ -55,12 +55,21 @@ export default defineSchema({
     .index("by_ownerId", ["ownerId"]),
 
   customers: defineTable({
-    userId: v.id("users"),
+    // userId is set when the customer is an app user (signed up with customer role).
+    // It is absent for owner-created contacts (recipients who don't use the app).
+    userId: v.optional(v.id("users")),
+    // ownerId is set for owner-created contacts — scopes them to that business.
+    ownerId: v.optional(v.id("users")),
+    // name/phone stored directly for owner-created contacts; app users join via userProfiles.
+    name: v.optional(v.string()),
+    phone: v.optional(v.string()),
     defaultAddress: v.optional(v.string()),
     defaultLatitude: v.optional(v.number()),
     defaultLongitude: v.optional(v.number()),
     savedAddresses: v.array(v.string()),
-  }).index("by_userId", ["userId"]),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_ownerId", ["ownerId"]),
 
   trips: defineTable({
     pickupAddress: v.string(),

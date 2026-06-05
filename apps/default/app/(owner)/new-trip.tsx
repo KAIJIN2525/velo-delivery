@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   ActivityIndicator,
   Platform,
+  Modal,
 } from "react-native";
 import { useQuery, useMutation, useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -252,6 +253,34 @@ function createStyles(t: Theme) {
     },
     emptyTable: { padding: 24, alignItems: "center" },
     emptyTableText: { color: t.textTertiary, fontSize: 13 },
+
+    // New customer modal
+    newCustOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+    newCustCard: {
+      backgroundColor: t.surface,
+      borderTopLeftRadius: 24, borderTopRightRadius: 24,
+      padding: 24,
+      borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: t.border,
+    },
+    newCustHandle: {
+      width: 40, height: 4, backgroundColor: t.border,
+      borderRadius: 2, alignSelf: "center", marginBottom: 20,
+    },
+    newCustTitle: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 6 },
+    newCustSubtitle: { fontSize: 14, color: t.textSecondary, marginBottom: 20, lineHeight: 20 },
+    newCustLabel: { fontSize: 11, fontWeight: "700", color: t.textSecondary, letterSpacing: 0.5, marginBottom: 8 },
+    newCustInput: {
+      borderWidth: 1, borderColor: t.border, borderRadius: 12,
+      paddingHorizontal: 14, paddingVertical: 14,
+      fontSize: 15, color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16,
+    },
+    newCustPrimaryBtn: {
+      backgroundColor: t.text, borderRadius: 12,
+      paddingVertical: 15, alignItems: "center",
+    },
+    newCustPrimaryText: { color: t.bg, fontWeight: "700", fontSize: 15 },
+    newCustCancelBtn: { alignItems: "center", paddingVertical: 14 },
+    newCustCancelText: { color: t.textSecondary, fontWeight: "500", fontSize: 14 },
   });
 }
 
@@ -275,10 +304,16 @@ export default function NewTripScreen() {
   const activeTrips = useQuery(api.trips.listActive) ?? [];
   const allTrips = useQuery(api.trips.listAll) ?? [];
   const createTrip = useMutation(api.trips.createTrip);
+  const createCustomer = useMutation(api.customers.createCustomer);
   const getDirections = useAction(api.maps.getDirections);
 
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<Id<"customers"> | null>(null);
+  // New-customer modal
+  const [showNewCustomer, setShowNewCustomer] = useState(false);
+  const [newCustName, setNewCustName] = useState("");
+  const [newCustPhone, setNewCustPhone] = useState("");
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
   const [pickupAddress, setPickupAddress] = useState("");
   const [pickupLat, setPickupLat]   = useState(0);
   const [pickupLng, setPickupLng]   = useState(0);
@@ -312,6 +347,32 @@ export default function NewTripScreen() {
   const recentTrips = [...allTrips]
     .sort((a: Record<string, unknown>, b: Record<string, unknown>) => (b._creationTime as number) - (a._creationTime as number))
     .slice(0, 5);
+
+  function openNewCustomer() {
+    setNewCustName(customerSearch.trim()); // prefill with whatever was typed
+    setNewCustPhone("");
+    setShowNewCustomer(true);
+    setShowCustomerDropdown(false);
+  }
+
+  async function handleCreateCustomer() {
+    if (!newCustName.trim()) { toast.error("Customer name is required."); return; }
+    setCreatingCustomer(true);
+    try {
+      const id = await createCustomer({
+        name: newCustName.trim(),
+        phone: newCustPhone.trim() || undefined,
+      });
+      setSelectedCustomerId(id);
+      setCustomerSearch("");
+      setShowNewCustomer(false);
+      toast.success(`${newCustName.trim()} added as a customer.`);
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to add customer.");
+    } finally {
+      setCreatingCustomer(false);
+    }
+  }
 
   async function handleDispatch() {
     if (!selectedCustomerId) { toast.error("Please select a customer."); return; }
@@ -402,7 +463,7 @@ export default function NewTripScreen() {
               </TouchableOpacity>
             )}
           </TouchableOpacity>
-          {showCustomerDropdown && filteredCustomers.length > 0 && (
+          {showCustomerDropdown && !selectedCustomer && (
             <View style={styles.dropdown}>
               {filteredCustomers.slice(0, 4).map((c) => (
                 <TouchableOpacity
@@ -411,12 +472,22 @@ export default function NewTripScreen() {
                   onPress={() => { setSelectedCustomerId(c._id); setCustomerSearch(""); setShowCustomerDropdown(false); if (c.defaultAddress) setDropoffAddress(c.defaultAddress); }}
                 >
                   <Ionicons name="person-outline" size={14} color={t.textSecondary} />
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text style={styles.dropdownItemText}>{c.name}</Text>
-                    {c.defaultAddress && <Text style={styles.dropdownItemSub} numberOfLines={1}>{c.defaultAddress}</Text>}
+                    {c.phone ? <Text style={styles.dropdownItemSub} numberOfLines={1}>{c.phone}</Text> : null}
                   </View>
                 </TouchableOpacity>
               ))}
+              {/* Always-present "add new customer" action */}
+              <TouchableOpacity
+                style={[styles.dropdownItem, { borderBottomWidth: 0, backgroundColor: t.bgTertiary }]}
+                onPress={openNewCustomer}
+              >
+                <Ionicons name="add-circle-outline" size={16} color={t.accent} />
+                <Text style={[styles.dropdownItemText, { color: t.accent, fontWeight: "700" }]}>
+                  {customerSearch.trim() ? `Add "${customerSearch.trim()}" as new customer` : "Add new customer"}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -629,6 +700,54 @@ export default function NewTripScreen() {
           )}
         </View>
       </View>
+
+      {/* New customer modal */}
+      <Modal visible={showNewCustomer} transparent animationType="slide">
+        <View style={styles.newCustOverlay}>
+          <View style={styles.newCustCard}>
+            <View style={styles.newCustHandle} />
+            <Text style={styles.newCustTitle}>Add Customer</Text>
+            <Text style={styles.newCustSubtitle}>
+              Create a recipient for this delivery. They don't need the app.
+            </Text>
+
+            <Text style={styles.newCustLabel}>FULL NAME</Text>
+            <TextInput
+              style={styles.newCustInput}
+              placeholder="e.g. Rukky Adeyemi"
+              placeholderTextColor={t.placeholder}
+              value={newCustName}
+              onChangeText={setNewCustName}
+              autoFocus
+            />
+
+            <Text style={styles.newCustLabel}>PHONE (OPTIONAL)</Text>
+            <TextInput
+              style={styles.newCustInput}
+              placeholder="e.g. 0801 234 5678"
+              placeholderTextColor={t.placeholder}
+              value={newCustPhone}
+              onChangeText={setNewCustPhone}
+              keyboardType="phone-pad"
+            />
+
+            <TouchableOpacity
+              style={[styles.newCustPrimaryBtn, creatingCustomer && { opacity: 0.5 }]}
+              onPress={handleCreateCustomer}
+              disabled={creatingCustomer}
+            >
+              {creatingCustomer ? (
+                <ActivityIndicator color={t.bg} />
+              ) : (
+                <Text style={styles.newCustPrimaryText}>Add Customer</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.newCustCancelBtn} onPress={() => setShowNewCustomer(false)}>
+              <Text style={styles.newCustCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 
