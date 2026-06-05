@@ -3,6 +3,8 @@ import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
 
+const INVITE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+
 const inviteObject = v.object({
   _id: v.id("fleetInvites"),
   _creationTime: v.number(),
@@ -10,8 +12,14 @@ const inviteObject = v.object({
   code: v.string(),
   inviteeName: v.optional(v.string()),
   inviteePhone: v.optional(v.string()),
-  status: v.union(v.literal("pending"), v.literal("accepted"), v.literal("revoked")),
+  status: v.union(
+    v.literal("pending"),
+    v.literal("accepted"),
+    v.literal("revoked"),
+    v.literal("expired")
+  ),
   acceptedByUserId: v.optional(v.id("users")),
+  expiresAt: v.optional(v.number()),
 });
 
 function generateCode(): string {
@@ -38,12 +46,16 @@ async function requireOwner(ctx: any): Promise<Id<"users">> {
 
 export const createInvite = mutation({
   args: {
-    inviteeName: v.optional(v.string()),
+    inviteeName: v.string(),
     inviteePhone: v.optional(v.string()),
   },
   returns: v.string(),
   handler: async (ctx, args) => {
     const ownerId = await requireOwner(ctx);
+
+    if (!args.inviteeName.trim()) {
+      throw new Error("Rider name is required to create an invite");
+    }
 
     // Generate a unique code
     let code = generateCode();
@@ -59,12 +71,15 @@ export const createInvite = mutation({
         .first();
     }
 
+    const expiresAt = Date.now() + INVITE_TTL_MS;
+
     await ctx.db.insert("fleetInvites", {
       ownerId,
       code,
-      inviteeName: args.inviteeName?.trim() || undefined,
+      inviteeName: args.inviteeName.trim(),
       inviteePhone: args.inviteePhone?.trim() || undefined,
       status: "pending",
+      expiresAt,
     });
     return code;
   },
@@ -76,11 +91,13 @@ export const listMyInvites = query({
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    return await ctx.db
+    const invites = await ctx.db
       .query("fleetInvites")
       .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
       .order("desc")
       .collect();
+    // Return all but annotate expired ones (status mutation happens in markExpired)
+    return invites;
   },
 });
 
@@ -98,35 +115,86 @@ export const revokeInvite = mutation({
   },
 });
 
-// Look up an invite by code (used during rider onboarding to preview the owner).
+/**
+ * Mark expired invites — call this from the rider's perspective
+ * to atomically expire invites past their TTL.
+ */
+export const markExpiredInvites = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const now = Date.now();
+    const pending = await ctx.db
+      .query("fleetInvites")
+      .filter((q) => q.eq(q.field("status"), "pending"))
+      .collect();
+    for (const inv of pending) {
+      if (inv.expiresAt && now > inv.expiresAt) {
+        await ctx.db.patch(inv._id, { status: "expired" });
+      }
+    }
+    return null;
+  },
+});
+
+/**
+ * Look up an invite by code.
+ * Returns details the rider sees before accepting.
+ */
 export const lookupInvite = query({
   args: { code: v.string() },
   returns: v.union(
     v.object({
       valid: v.boolean(),
+      expired: v.optional(v.boolean()),
       ownerName: v.optional(v.string()),
       inviteeName: v.optional(v.string()),
+      inviteePhone: v.optional(v.string()),
+      expiresAt: v.optional(v.number()),
+      minutesLeft: v.optional(v.number()),
     }),
     v.null()
   ),
   handler: async (ctx, args) => {
     const code = args.code.trim().toUpperCase();
-    if (!code) return null;
+    if (code.length < 4) return null;
+
     const invite = await ctx.db
       .query("fleetInvites")
       .withIndex("by_code", (q) => q.eq("code", code))
       .first();
-    if (!invite || invite.status !== "pending") {
+
+    if (!invite) return { valid: false };
+
+    // Expired
+    if (invite.expiresAt && Date.now() > invite.expiresAt) {
+      return { valid: false, expired: true };
+    }
+
+    if (invite.status === "revoked" || invite.status === "expired") {
       return { valid: false };
     }
+
+    if (invite.status === "accepted") {
+      return { valid: false };
+    }
+
     const ownerProfile = await ctx.db
       .query("userProfiles")
       .withIndex("by_userId", (q) => q.eq("userId", invite.ownerId))
       .first();
+
+    const minutesLeft = invite.expiresAt
+      ? Math.max(0, Math.round((invite.expiresAt - Date.now()) / 60000))
+      : undefined;
+
     return {
       valid: true,
       ownerName: ownerProfile?.name,
       inviteeName: invite.inviteeName,
+      inviteePhone: invite.inviteePhone,
+      expiresAt: invite.expiresAt,
+      minutesLeft,
     };
   },
 });

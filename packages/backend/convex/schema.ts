@@ -45,9 +45,11 @@ export default defineSchema({
     status: v.union(
       v.literal("pending"),
       v.literal("accepted"),
-      v.literal("revoked")
+      v.literal("revoked"),
+      v.literal("expired")
     ),
     acceptedByUserId: v.optional(v.id("users")),
+    expiresAt: v.optional(v.number()),
   })
     .index("by_code", ["code"])
     .index("by_ownerId", ["ownerId"]),

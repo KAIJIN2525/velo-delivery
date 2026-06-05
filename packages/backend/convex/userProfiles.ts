@@ -62,8 +62,21 @@ export const createProfile = mutation({
         .query("fleetInvites")
         .withIndex("by_code", (q) => q.eq("code", code))
         .first();
-      if (!invite || invite.status !== "pending") {
-        throw new Error("Invalid or already-used invite code");
+      if (!invite) {
+        throw new Error("Invite code not found. Check the code and try again.");
+      }
+      if (invite.status === "accepted") {
+        throw new Error("This invite code has already been used.");
+      }
+      if (invite.status === "revoked" || invite.status === "expired") {
+        throw new Error("This invite code has been revoked. Ask your fleet owner for a new one.");
+      }
+      if (invite.expiresAt && Date.now() > invite.expiresAt) {
+        await ctx.db.patch(invite._id, { status: "expired" });
+        throw new Error("This invite code has expired (valid for 4 hours). Ask your fleet owner to generate a new one.");
+      }
+      if (invite.status !== "pending") {
+        throw new Error("Invalid invite code.");
       }
       ownerId = invite.ownerId;
       acceptedInviteId = invite._id;

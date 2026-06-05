@@ -22,8 +22,19 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
 
-const PAY_CURRENCIES = ["USD", "GBP", "EUR", "NGN", "GHS", "KES", "ZAR"];
+const PAY_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"];
+
+function formatExpiry(expiresAt: number | undefined): string | null {
+  if (!expiresAt) return null;
+  const minsLeft = Math.round((expiresAt - Date.now()) / 60000);
+  if (minsLeft <= 0) return "Expired";
+  if (minsLeft < 60) return `${minsLeft}m left`;
+  const h = Math.floor(minsLeft / 60);
+  const m = minsLeft % 60;
+  return m > 0 ? `${h}h ${m}m left` : `${h}h left`;
+}
 const CARD_BG_LIGHT = "#F2EDE4";
 
 // Deterministic avatar background colour from rider name
@@ -282,11 +293,13 @@ export default function RidersScreen() {
   const createPayment = useMutation(api.payments.create);
 
   const [search, setSearch] = useState("");
+  const toast = useToast();
   const [showInvite, setShowInvite] = useState(false);
   const [inviteeName, setInviteeName] = useState("");
   const [inviteePhone, setInviteePhone] = useState("");
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
   const [payRider, setPayRider] = useState<{ id: Id<"riders">; name: string } | null>(null);
   const [payAmount, setPayAmount] = useState("");
@@ -306,7 +319,8 @@ export default function RidersScreen() {
 
   async function handleCopyCode(code: string) {
     await Clipboard.setStringAsync(code);
-    if (Platform.OS !== "web") Alert.alert("Copied", `Code ${code} copied`);
+    setCopiedCode(code);
+    setTimeout(() => setCopiedCode((c) => (c === code ? null : c)), 2000);
   }
 
   async function handleShareCode(code: string) {
@@ -323,17 +337,21 @@ export default function RidersScreen() {
   }
 
   async function handleCreateInvite() {
+    if (!inviteeName.trim()) {
+      toast.error("Rider name is required to create an invite.");
+      return;
+    }
     setCreating(true);
     try {
       const code = await createInvite({
-        inviteeName: inviteeName.trim() || undefined,
+        inviteeName: inviteeName.trim(),
         inviteePhone: inviteePhone.trim() || undefined,
       });
       setGeneratedCode(code);
       setInviteeName("");
       setInviteePhone("");
     } catch (e: unknown) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to create invite");
+      toast.error(e instanceof Error ? e.message : "Failed to create invite");
     } finally {
       setCreating(false);
     }
@@ -402,31 +420,49 @@ export default function RidersScreen() {
             {pendingInvites.length > 0 && (
               <View style={styles.inviteSection}>
                 <Text style={styles.inviteSectionLabel}>PENDING INVITES</Text>
-                {pendingInvites.map((inv) => (
-                  <View key={inv._id} style={styles.inviteRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.inviteCode}>{inv.code}</Text>
-                      <Text style={styles.inviteMeta}>
-                        {inv.inviteeName ?? "Unnamed"}{inv.inviteePhone ? ` · ${inv.inviteePhone}` : ""}
-                      </Text>
+                {pendingInvites.map((inv) => {
+                  const expiry = formatExpiry((inv as any).expiresAt);
+                  const isCopied = copiedCode === inv.code;
+                  return (
+                    <View key={inv._id} style={styles.inviteRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.inviteCode}>{inv.code}</Text>
+                        <Text style={styles.inviteMeta}>
+                          {inv.inviteeName ?? "Unnamed"}
+                          {inv.inviteePhone ? ` · ${inv.inviteePhone}` : ""}
+                        </Text>
+                        {expiry && (
+                          <Text style={[styles.inviteMeta, {
+                            color: expiry === "Expired" ? t.danger : t.textTertiary,
+                            marginTop: 2,
+                          }]}>
+                            ⏰ {expiry}
+                          </Text>
+                        )}
+                      </View>
+                      <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleShareCode(inv.code)}>
+                        <Text style={styles.inviteActionText}>Share</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.inviteActionBtn, isCopied && { backgroundColor: t.successLight }]}
+                        onPress={() => handleCopyCode(inv.code)}
+                      >
+                        <Text style={[styles.inviteActionText, isCopied && { color: t.success }]}>
+                          {isCopied ? "Copied!" : "Copy"}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={styles.inviteRevokeBtn}
+                        onPress={() => Alert.alert("Revoke?", "This code will stop working.", [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Revoke", style: "destructive", onPress: () => revokeInvite({ inviteId: inv._id }) },
+                        ])}
+                      >
+                        <Text style={styles.inviteRevokeText}>Revoke</Text>
+                      </TouchableOpacity>
                     </View>
-                    <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleShareCode(inv.code)}>
-                      <Text style={styles.inviteActionText}>Share</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.inviteActionBtn} onPress={() => handleCopyCode(inv.code)}>
-                      <Text style={styles.inviteActionText}>Copy</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.inviteRevokeBtn}
-                      onPress={() => Alert.alert("Revoke?", "This code will stop working.", [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Revoke", style: "destructive", onPress: () => revokeInvite({ inviteId: inv._id }) },
-                      ])}
-                    >
-                      <Text style={styles.inviteRevokeText}>Revoke</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             )}
           </>
@@ -519,8 +555,13 @@ export default function RidersScreen() {
                   <Text style={styles.codeHint}>Valid for one rider only</Text>
                 </View>
                 <View style={styles.modalActionsRow}>
-                  <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => handleCopyCode(generatedCode)}>
-                    <Text style={styles.modalSecondaryText}>Copy</Text>
+                  <TouchableOpacity
+                    style={[styles.modalSecondaryBtn, copiedCode === generatedCode && { backgroundColor: t.successLight, borderColor: t.success }]}
+                    onPress={() => handleCopyCode(generatedCode!)}
+                  >
+                    <Text style={[styles.modalSecondaryText, copiedCode === generatedCode && { color: t.success }]}>
+                      {copiedCode === generatedCode ? "Copied!" : "Copy"}
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={styles.modalSecondaryBtn} onPress={() => handleShareCode(generatedCode)}>
                     <Text style={styles.modalSecondaryText}>Share</Text>
@@ -535,10 +576,11 @@ export default function RidersScreen() {
                 <Text style={styles.modalTitle}>Invite a Rider</Text>
                 <Text style={styles.modalSubtitle}>Generate a unique code for a new rider to join your fleet.</Text>
                 <TextInput
-                  style={styles.modalInput}
-                  placeholder="Rider name (optional)"
+                  style={[styles.modalInput, !inviteeName.trim() && { borderColor: t.border }]}
+                  placeholder="Rider full name *"
                   value={inviteeName}
                   onChangeText={setInviteeName}
+                  autoFocus
                   placeholderTextColor={t.placeholder}
                 />
                 <TextInput

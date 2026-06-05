@@ -8,7 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -139,6 +139,20 @@ function createStyles(t: Theme) {
       marginTop: -4,
       lineHeight: 18,
     },
+    invitePreview: {
+      borderRadius: 10,
+      padding: 12,
+      marginBottom: 10,
+      marginTop: -4,
+      gap: 4,
+    },
+    invitePreviewValid: { backgroundColor: t.successLight },
+    invitePreviewInvalid: { backgroundColor: t.dangerLight },
+    invitePreviewRow: { flexDirection: "row" as const, alignItems: "center", gap: 6 },
+    invitePreviewText: { fontSize: 12, fontWeight: "600", lineHeight: 18 },
+    invitePreviewTextValid: { color: t.success },
+    invitePreviewTextInvalid: { color: t.danger },
+    inviteExpiry: { fontSize: 11, color: t.textTertiary, marginTop: 2 },
   });
 }
 
@@ -153,6 +167,11 @@ export default function OnboardingScreen() {
   const [vehicleType, setVehicleType] = useState<VehicleType>("bike");
   const [licensePlate, setLicensePlate] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  // Live invite preview — must be declared after inviteCode state
+  const inviteLookup = useQuery(
+    api.fleet.lookupInvite,
+    inviteCode.trim().length >= 4 ? { code: inviteCode.trim().toUpperCase() } : "skip"
+  );
   const [loading, setLoading] = useState(false);
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
@@ -320,9 +339,56 @@ export default function OnboardingScreen() {
               placeholderTextColor={t.placeholder}
             />
           </View>
-          <Text style={styles.inviteHint}>
-            Ask the business owner to invite you from their Riders screen.
-          </Text>
+
+          {/* Live invite preview */}
+          {inviteCode.trim().length >= 4 && inviteLookup && (
+            inviteLookup.valid ? (
+              <View style={[styles.invitePreview, styles.invitePreviewValid]}>
+                <View style={styles.invitePreviewRow}>
+                  <Ionicons name="checkmark-circle" size={14} color={t.success} />
+                  <Text style={[styles.invitePreviewText, styles.invitePreviewTextValid]}>
+                    Fleet: {inviteLookup.ownerName ?? "Verified Owner"}
+                  </Text>
+                </View>
+                {inviteLookup.inviteeName && (
+                  <View style={styles.invitePreviewRow}>
+                    <Ionicons name="person-circle-outline" size={14} color={t.success} />
+                    <Text style={[styles.invitePreviewText, styles.invitePreviewTextValid]}>
+                      For: {inviteLookup.inviteeName}
+                      {inviteLookup.inviteeName.toLowerCase() !== name.toLowerCase().split(" ")[0].toLowerCase()
+                        && name.trim().length > 0
+                        ? " (confirm this invite is for you)"
+                        : ""}
+                    </Text>
+                  </View>
+                )}
+                {inviteLookup.minutesLeft !== undefined && (
+                  <Text style={styles.inviteExpiry}>
+                    ⏰ Expires in {inviteLookup.minutesLeft < 60
+                      ? `${inviteLookup.minutesLeft} minutes`
+                      : `${Math.floor(inviteLookup.minutesLeft / 60)}h ${inviteLookup.minutesLeft % 60}m`}
+                  </Text>
+                )}
+              </View>
+            ) : (
+              <View style={[styles.invitePreview, styles.invitePreviewInvalid]}>
+                <View style={styles.invitePreviewRow}>
+                  <Ionicons name="close-circle" size={14} color={t.danger} />
+                  <Text style={[styles.invitePreviewText, styles.invitePreviewTextInvalid]}>
+                    {inviteLookup.expired
+                      ? "This code has expired — ask for a new one."
+                      : "Invalid code — check with your fleet owner."}
+                  </Text>
+                </View>
+              </View>
+            )
+          )}
+
+          {inviteCode.trim().length < 4 && (
+            <Text style={styles.inviteHint}>
+              Ask the business owner to generate a code from their Riders screen. Codes expire after 4 hours.
+            </Text>
+          )}
         </>
       )}
 
