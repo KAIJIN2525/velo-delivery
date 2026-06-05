@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   View,
   Text,
@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
 
 const CARD_BG_LIGHT = "#F2EDE4";
 const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A"];
@@ -192,7 +193,7 @@ export default function OwnerProfile() {
   const payments = useQuery(api.payments.getSummaryByOwner);
 
   const toast = useToast();
-  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const confirm = useConfirm();
 
   const name = profile?.name ?? "Owner";
   const memberYear = profile?._creationTime
@@ -200,8 +201,15 @@ export default function OwnerProfile() {
     : new Date().getFullYear();
   const initials = name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
-  async function performLogout() {
-    setConfirmingLogout(false);
+  async function handleLogout() {
+    const ok = await confirm({
+      title: "Log Out?",
+      message: "You'll need to sign in again to access your fleet.",
+      confirmText: "Log Out",
+      destructive: true,
+      icon: "log-out-outline",
+    });
+    if (!ok) return;
     try { await signOut(); } catch { /* ignore */ }
     finally { router.replace("/auth"); }
   }
@@ -303,24 +311,10 @@ export default function OwnerProfile() {
         </View>
 
         {/* Logout */}
-        {confirmingLogout ? (
-          <View style={styles.logoutConfirmBox}>
-            <Text style={styles.logoutConfirmText}>Are you sure you want to log out?</Text>
-            <View style={styles.logoutConfirmRow}>
-              <TouchableOpacity style={styles.logoutCancelBtn} onPress={() => setConfirmingLogout(false)}>
-                <Text style={styles.logoutCancelText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.logoutConfirmBtn} onPress={performLogout}>
-                <Text style={styles.logoutConfirmBtnText}>Yes, Log Out</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : (
-          <TouchableOpacity style={styles.logoutBtn} onPress={() => setConfirmingLogout(true)}>
-            <Ionicons name="log-out-outline" size={18} color="#DC2626" />
-            <Text style={styles.logoutText}>Logout</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
+          <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+          <Text style={styles.logoutText}>Logout</Text>
+        </TouchableOpacity>
 
         <View style={styles.versionBadge}>
           <Text style={styles.versionText}>Velo v1.0.0</Text>

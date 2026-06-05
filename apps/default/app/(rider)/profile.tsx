@@ -12,7 +12,7 @@ import { useAuthActions } from "@convex-dev/auth/react";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTheme, type Theme } from "../../lib/theme";
-import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
 
 function createStyles(t: Theme) {
   return StyleSheet.create({
@@ -133,7 +133,20 @@ export default function RiderProfile() {
   const earnings = useQuery(api.payments.getEarningsByRider);
   const { signOut } = useAuthActions();
   const router = useRouter();
-  const toast = useToast();
+  const confirm = useConfirm();
+
+  async function handleLogout() {
+    const ok = await confirm({
+      title: "Sign Out?",
+      message: "You'll need to sign in again to go back online.",
+      confirmText: "Sign Out",
+      destructive: true,
+      icon: "log-out-outline",
+    });
+    if (!ok) return;
+    try { await signOut(); } catch { /* ignore */ }
+    finally { router.replace("/auth"); }
+  }
 
   const stars = Math.round(rider?.rating ?? 5);
 
@@ -207,13 +220,7 @@ export default function RiderProfile() {
         ))}
       </View>
 
-      <TouchableOpacity
-        style={styles.signOutBtn}
-        onPress={async () => {
-          try { await signOut(); } catch { /* ignore */ }
-          finally { router.replace("/auth"); }
-        }}
-      >
+      <TouchableOpacity style={styles.signOutBtn} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={18} color={t.text} />
         <Text style={styles.signOutText}>Sign Out</Text>
       </TouchableOpacity>

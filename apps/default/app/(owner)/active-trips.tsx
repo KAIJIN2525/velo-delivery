@@ -5,8 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
-  Platform,
   useWindowDimensions,
   Modal,
 } from "react-native";
@@ -17,19 +15,8 @@ import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
 import { STATUS_LABELS } from "../../lib/colors";
-
-/** Cross-platform confirm — Alert.alert buttons don't render on web. */
-function confirmAction(title: string, message: string, onConfirm: () => void) {
-  if (Platform.OS === "web") {
-    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) onConfirm();
-  } else {
-    Alert.alert(title, message, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Confirm", style: "destructive", onPress: onConfirm },
-    ]);
-  }
-}
 
 const COLUMNS = ["pending", "assigned", "picked_up", "in_transit", "delivered"] as const;
 
@@ -172,6 +159,7 @@ export default function ActiveTripsScreen() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const toast = useToast();
+  const confirm = useConfirm();
 
   const activeTrips = useQuery(api.trips.listActive) ?? [];
   const allTrips = useQuery(api.trips.listAll) ?? [];
@@ -188,16 +176,22 @@ export default function ActiveTripsScreen() {
     return trips.filter((t: Record<string, unknown>) => t.status === status);
   }
 
-  function handleCancel(tripId: Id<"trips">) {
-    confirmAction("Cancel Trip", "Are you sure you want to cancel this trip?", async () => {
-      try {
-        await cancelTrip({ tripId });
-        setSelectedTrip(null);
-        toast.success("Trip cancelled.");
-      } catch (e: unknown) {
-        toast.error(e instanceof Error ? e.message : "Failed to cancel trip.");
-      }
+  async function handleCancel(tripId: Id<"trips">) {
+    const ok = await confirm({
+      title: "Cancel Trip?",
+      message: "This will cancel the delivery and free up the rider. This can't be undone.",
+      confirmText: "Cancel Trip",
+      destructive: true,
+      icon: "close-circle-outline",
     });
+    if (!ok) return;
+    try {
+      await cancelTrip({ tripId });
+      setSelectedTrip(null);
+      toast.success("Trip cancelled.");
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Failed to cancel trip.");
+    }
   }
 
   const elapsed = (ts: number) => {
