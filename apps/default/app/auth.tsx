@@ -136,15 +136,16 @@ export default function AuthScreen() {
   const styles = useMemo(() => createStyles(t), [t]);
   const router = useRouter();
   const toast = useToast();
-  const { isAuthenticated } = useConvexAuth();
+  const { isAuthenticated, isLoading } = useConvexAuth();
 
-  // Navigate as soon as Convex confirms authentication — more reliable
-  // than calling router.replace() immediately after signIn() resolves.
+  // Only redirect once auth state has fully resolved (isLoading = false).
+  // Without this, navigating to /auth during logout (before signOut completes)
+  // would see isAuthenticated=true and immediately bounce back to the dashboard.
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isLoading && isAuthenticated) {
       router.replace("/");
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, isLoading]);
 
   // Forgot password state
   const [resetStep, setResetStep] = useState<ResetStep>("idle");

@@ -209,9 +209,9 @@ export default function RiderProfile() {
 
       <TouchableOpacity
         style={styles.signOutBtn}
-        onPress={() => {
-          router.replace("/auth");
-          signOut().catch(() => {});
+        onPress={async () => {
+          try { await signOut(); } catch { /* ignore */ }
+          finally { router.replace("/auth"); }
         }}
       >
         <Ionicons name="log-out-outline" size={18} color={t.text} />

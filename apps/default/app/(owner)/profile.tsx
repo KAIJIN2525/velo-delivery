@@ -187,12 +187,15 @@ export default function OwnerProfile() {
       {
         text: "Log Out",
         style: "destructive",
-        onPress: () => {
-          // Navigate first, then sign out.
-          // Awaiting signOut before navigating causes the component to
-          // unmount mid-promise and the navigation never fires.
-          router.replace("/auth");
-          signOut().catch(() => {});
+        onPress: async () => {
+          try {
+            await signOut();
+          } catch {
+            // ignore sign-out errors
+          } finally {
+            // Always navigate — signOut may throw but auth state is cleared
+            router.replace("/auth");
+          }
         },
       },
     ]);
