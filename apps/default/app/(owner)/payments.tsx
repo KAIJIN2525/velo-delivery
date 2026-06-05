@@ -20,7 +20,8 @@ import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 
 const RATE_PER_DELIVERY = 15; // estimated $ per delivery for display
-const CURRENCIES = ["USD", "GBP", "EUR", "NGN", "GHS", "KES"];
+const CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES"];
+const NAIRA = "₦";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A", "#2A2A1A"];
@@ -198,7 +199,7 @@ export default function PaymentsScreen() {
   const createPayment = useMutation(api.payments.create);
 
   const [payTarget, setPayTarget] = useState<{ id: Id<"riders">; name: string; amount: number } | null>(null);
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("NGN");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [paying, setPaying] = useState(false);
@@ -265,8 +266,8 @@ export default function PaymentsScreen() {
         <View style={styles.heroCard}>
           <Text style={styles.heroLabel}>TOTAL PENDING PAYOUTS</Text>
           <View style={styles.heroAmountRow}>
-            <Text style={styles.heroAmount}>${displayTotal.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-            <Text style={styles.heroCurrency}>USD</Text>
+            <Text style={styles.heroAmount}>{NAIRA}{displayTotal.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+            <Text style={styles.heroCurrency}>NGN</Text>
           </View>
           <TouchableOpacity style={styles.heroPayBtn} onPress={handlePayAll}>
             <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
@@ -323,7 +324,7 @@ export default function PaymentsScreen() {
                 </View>
                 <View style={styles.settleRight}>
                   <View>
-                    <Text style={styles.settleAmount}>${grossEst.toFixed(2)}</Text>
+                    <Text style={styles.settleAmount}>{NAIRA}{grossEst.toFixed(2)}</Text>
                     <Text style={styles.settleAmountLabel}>GROSS EARNING</Text>
                   </View>
                   <TouchableOpacity style={styles.settlePayBtn} onPress={() => openPay(rider)}>
@@ -377,7 +378,7 @@ export default function PaymentsScreen() {
                   </View>
                   <View style={styles.colAmount}>
                     <Text style={[styles.historyCell, { textAlign: "right" }]}>
-                      ${p.amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {NAIRA}{p.amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </Text>
                   </View>
                 </View>

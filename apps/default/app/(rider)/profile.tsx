@@ -11,6 +11,7 @@ import { api } from "@/convex/_generated/api";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
 
 function createStyles(t: Theme) {
   return StyleSheet.create({
@@ -130,6 +131,7 @@ export default function RiderProfile() {
   const rider = useQuery(api.riders.getMyRider);
   const earnings = useQuery(api.payments.getEarningsByRider);
   const { signOut } = useAuthActions();
+  const toast = useToast();
 
   const stars = Math.round(rider?.rating ?? 5);
 
@@ -169,14 +171,14 @@ export default function RiderProfile() {
           <View style={styles.earningsGrid}>
             <View style={styles.earningsStat}>
               <Text style={styles.earningsStatValue}>
-                {earnings.currency} {earnings.totalEarned.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                ₦{earnings.totalEarned.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Text>
               <Text style={styles.earningsStatLabel}>Total Earned</Text>
             </View>
             <View style={styles.earningsStatDivider} />
             <View style={styles.earningsStat}>
               <Text style={styles.earningsStatValue}>
-                {earnings.currency} {earnings.thisMonthEarned.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                ₦{earnings.thisMonthEarned.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Text>
               <Text style={styles.earningsStatLabel}>This Month</Text>
             </View>
@@ -203,7 +205,7 @@ export default function RiderProfile() {
         ))}
       </View>
 
-      <TouchableOpacity style={styles.signOutBtn} onPress={() => signOut()}>
+      <TouchableOpacity style={styles.signOutBtn} onPress={() => { toast.info("Signed out. See you soon!"); signOut(); }}>
         <Ionicons name="log-out-outline" size={18} color={t.text} />
         <Text style={styles.signOutText}>Sign Out</Text>
       </TouchableOpacity>

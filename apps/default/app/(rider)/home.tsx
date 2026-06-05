@@ -614,7 +614,7 @@ export default function RiderHome() {
         <View style={styles.statCard}>
           <Text style={styles.statLabel}>TODAY'S EARNINGS</Text>
           <Text style={styles.statValue}>
-            ${todayEarnings.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ₦{todayEarnings.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </Text>
         </View>
         <View style={styles.statCard}>

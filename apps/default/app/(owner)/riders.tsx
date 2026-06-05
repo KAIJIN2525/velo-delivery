@@ -290,7 +290,7 @@ export default function RidersScreen() {
 
   const [payRider, setPayRider] = useState<{ id: Id<"riders">; name: string } | null>(null);
   const [payAmount, setPayAmount] = useState("");
-  const [payCurrency, setPayCurrency] = useState("USD");
+  const [payCurrency, setPayCurrency] = useState("NGN");
   const [payNote, setPayNote] = useState("");
   const [paying, setPaying] = useState(false);
 

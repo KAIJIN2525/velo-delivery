@@ -17,6 +17,7 @@ import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
 
 const CARD_BG_LIGHT = "#F2EDE4";
 const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A"];
@@ -176,6 +177,7 @@ export default function OwnerProfile() {
   const riders   = useQuery(api.riders.listAll) ?? [];
   const payments = useQuery(api.payments.getSummaryByOwner);
 
+  const toast = useToast();
   const [modal, setModal] = useState<ModalType>(null);
 
   const name = profile?.name ?? "Owner";
@@ -187,7 +189,7 @@ export default function OwnerProfile() {
   function handleLogout() {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Log Out", style: "destructive", onPress: () => signOut() },
+      { text: "Log Out", style: "destructive", onPress: () => { toast.info("Signed out. See you soon!"); signOut(); } },
     ]);
   }
 
