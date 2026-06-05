@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  Platform,
   useWindowDimensions,
   Modal,
 } from "react-native";
@@ -15,7 +16,20 @@ import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
 import { STATUS_LABELS } from "../../lib/colors";
+
+/** Cross-platform confirm — Alert.alert buttons don't render on web. */
+function confirmAction(title: string, message: string, onConfirm: () => void) {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) onConfirm();
+  } else {
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Confirm", style: "destructive", onPress: onConfirm },
+    ]);
+  }
+}
 
 const COLUMNS = ["pending", "assigned", "picked_up", "in_transit", "delivered"] as const;
 
@@ -157,6 +171,7 @@ export default function ActiveTripsScreen() {
   const isMobile = width < 768;
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const toast = useToast();
 
   const activeTrips = useQuery(api.trips.listActive) ?? [];
   const allTrips = useQuery(api.trips.listAll) ?? [];
@@ -174,14 +189,15 @@ export default function ActiveTripsScreen() {
   }
 
   function handleCancel(tripId: Id<"trips">) {
-    Alert.alert("Cancel Trip", "Are you sure you want to cancel this trip?", [
-      { text: "No", style: "cancel" },
-      {
-        text: "Cancel Trip",
-        style: "destructive",
-        onPress: () => { cancelTrip({ tripId }); setSelectedTrip(null); },
-      },
-    ]);
+    confirmAction("Cancel Trip", "Are you sure you want to cancel this trip?", async () => {
+      try {
+        await cancelTrip({ tripId });
+        setSelectedTrip(null);
+        toast.success("Trip cancelled.");
+      } catch (e: unknown) {
+        toast.error(e instanceof Error ? e.message : "Failed to cancel trip.");
+      }
+    });
   }
 
   const elapsed = (ts: number) => {

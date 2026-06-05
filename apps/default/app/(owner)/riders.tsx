@@ -6,6 +6,7 @@ import {
   FlatList,
   TouchableOpacity,
   Alert,
+  Platform,
   useWindowDimensions,
   Modal,
   TextInput,
@@ -23,6 +24,24 @@ import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 
 const PAY_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"];
+
+/**
+ * Cross-platform confirmation dialog.
+ * Alert.alert's multi-button form doesn't render on react-native-web,
+ * so we fall back to window.confirm there.
+ */
+function confirmAction(title: string, message: string, onConfirm: () => void) {
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.confirm(`${title}\n\n${message}`)) {
+      onConfirm();
+    }
+  } else {
+    Alert.alert(title, message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Confirm", style: "destructive", onPress: onConfirm },
+    ]);
+  }
+}
 
 function formatExpiry(expiresAt: number | undefined): string | null {
   if (!expiresAt) return null;
@@ -353,14 +372,14 @@ export default function RidersScreen() {
   async function handlePay() {
     if (!payRider) return;
     const amt = parseFloat(payAmount);
-    if (!payAmount || isNaN(amt) || amt <= 0) { Alert.alert("Error", "Enter a valid amount"); return; }
+    if (!payAmount || isNaN(amt) || amt <= 0) { toast.error("Enter a valid amount"); return; }
     setPaying(true);
     try {
       await createPayment({ riderId: payRider.id, amount: amt, currency: payCurrency, note: payNote.trim() || undefined });
-      Alert.alert("Payment Recorded", `${payCurrency} ${amt.toFixed(2)} sent to ${payRider.name}`);
+      toast.success(`${payCurrency} ${amt.toFixed(2)} paid to ${payRider.name}`);
       setPayRider(null); setPayAmount(""); setPayNote("");
     } catch (e: unknown) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to record payment");
+      toast.error(e instanceof Error ? e.message : "Failed to record payment");
     } finally { setPaying(false); }
   }
 
@@ -443,24 +462,17 @@ export default function RidersScreen() {
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={styles.inviteRevokeBtn}
-                        onPress={() => Alert.alert(
+                        onPress={() => confirmAction(
                           "Revoke Invite?",
                           `The code ${inv.code} for ${inv.inviteeName ?? "this rider"} will stop working immediately.`,
-                          [
-                            { text: "Cancel", style: "cancel" },
-                            {
-                              text: "Revoke",
-                              style: "destructive",
-                              onPress: async () => {
-                                try {
-                                  await revokeInvite({ inviteId: inv._id });
-                                  toast.success("Invite revoked successfully.");
-                                } catch (e: unknown) {
-                                  toast.error(e instanceof Error ? e.message : "Failed to revoke invite.");
-                                }
-                              },
-                            },
-                          ]
+                          async () => {
+                            try {
+                              await revokeInvite({ inviteId: inv._id });
+                              toast.success("Invite revoked successfully.");
+                            } catch (e: unknown) {
+                              toast.error(e instanceof Error ? e.message : "Failed to revoke invite.");
+                            }
+                          }
                         )}
                       >
                         <Text style={styles.inviteRevokeText}>Revoke</Text>
@@ -510,13 +522,17 @@ export default function RidersScreen() {
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.actionIcon}
-                    onPress={() => Alert.alert(
+                    onPress={() => confirmAction(
                       rider.isActive ? "Deactivate Rider" : "Activate Rider",
                       `${rider.isActive ? "Deactivate" : "Activate"} ${rider.name}?`,
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Confirm", onPress: () => toggleActive({ riderId: rider._id, isActive: !rider.isActive }) },
-                      ]
+                      async () => {
+                        try {
+                          await toggleActive({ riderId: rider._id, isActive: !rider.isActive });
+                          toast.success(rider.isActive ? `${rider.name} deactivated.` : `${rider.name} activated.`);
+                        } catch (e: unknown) {
+                          toast.error(e instanceof Error ? e.message : "Failed to update rider.");
+                        }
+                      }
                     )}
                   >
                     <Ionicons name="trash-outline" size={16} color={t.danger} />

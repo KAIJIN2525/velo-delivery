@@ -6,7 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   useWindowDimensions,
   ActivityIndicator,
   Platform,
@@ -19,6 +18,7 @@ import OwnerSidebar from "../../components/OwnerSidebar";
 import PlacesInput from "../../components/PlacesInput";
 import { type RoutePoint } from "../../lib/googleMaps";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
 let MapView: React.ComponentType<{ style?: object; region?: object; initialRegion?: object; mapType?: string; children?: React.ReactNode }> | null = null;
@@ -268,6 +268,7 @@ export default function NewTripScreen() {
   const isMobile = width < 768;
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const toast = useToast();
 
   const customers = useQuery(api.customers.listAll) ?? [];
   const availableRiders = useQuery(api.riders.listAvailable) ?? [];
@@ -313,10 +314,9 @@ export default function NewTripScreen() {
     .slice(0, 5);
 
   async function handleDispatch() {
-    if (!selectedCustomerId || !pickupAddress.trim() || !dropoffAddress.trim()) {
-      Alert.alert("Missing fields", "Please fill in customer, pickup and dropoff address.");
-      return;
-    }
+    if (!selectedCustomerId) { toast.error("Please select a customer."); return; }
+    if (!pickupAddress.trim()) { toast.error("Please enter a pickup address."); return; }
+    if (!dropoffAddress.trim()) { toast.error("Please enter a dropoff address."); return; }
     setLoading(true);
     try {
       await createTrip({
@@ -327,18 +327,22 @@ export default function NewTripScreen() {
         dropoffLat, dropoffLng,
         assignedRiderId: selectedRiderId ?? undefined,
       });
-      Alert.alert("Dispatched!", "Trip created successfully.", [{
-        text: "OK",
-        onPress: () => {
-          setSelectedCustomerId(null);
-          setCustomerSearch("");
-          setPickupAddress("");
-          setDropoffAddress("");
-          setSelectedRiderId(null);
-        },
-      }]);
+      toast.success(
+        selectedRiderId
+          ? "Trip dispatched! Rider notified to accept."
+          : "Trip created! Assign a rider from Active Trips."
+      );
+      // Reset the form
+      setSelectedCustomerId(null);
+      setCustomerSearch("");
+      setPickupAddress("");
+      setPickupLat(0); setPickupLng(0);
+      setDropoffAddress("");
+      setDropoffLat(0); setDropoffLng(0);
+      setSelectedRiderId(null);
+      setRoutePoints([]);
     } catch (e: unknown) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to dispatch trip");
+      toast.error(e instanceof Error ? e.message : "Failed to dispatch trip");
     } finally {
       setLoading(false);
     }
