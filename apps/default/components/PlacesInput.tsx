@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { searchPlaces, getPlaceDetails, type PlaceSuggestion } from "../lib/googleMaps";
+import { useAction } from "convex/react";
+import { api } from "@/convex/_generated/api";
+import { type PlaceSuggestion } from "../lib/googleMaps";
 import { useTheme } from "../lib/theme";
 
 interface Props {
@@ -31,6 +33,8 @@ export default function PlacesInput({
   label,
 }: Props) {
   const t = useTheme();
+  const searchPlaces = useAction(api.maps.searchPlaces);
+  const getPlaceDetails = useAction(api.maps.getPlaceDetails);
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -50,12 +54,17 @@ export default function PlacesInput({
 
       debounceRef.current = setTimeout(async () => {
         setLoading(true);
-        const results = await searchPlaces(text);
-        setSuggestions(results);
-        setLoading(false);
+        try {
+          const results = await searchPlaces({ input: text });
+          setSuggestions(results);
+        } catch {
+          setSuggestions([]);
+        } finally {
+          setLoading(false);
+        }
       }, 350); // 350ms debounce — avoids hitting API on every keystroke
     },
-    [onChangeText]
+    [onChangeText, searchPlaces]
   );
 
   async function handleSelectSuggestion(suggestion: PlaceSuggestion) {
@@ -64,13 +73,17 @@ export default function PlacesInput({
     onChangeText(suggestion.description);
 
     // Fetch the actual coordinates for this place
-    const details = await getPlaceDetails(suggestion.placeId);
-    if (details) {
-      onPlaceSelected(details.formattedAddress, details.lat, details.lng);
-    } else {
-      // Fallback: use the description text without coordinates
-      onPlaceSelected(suggestion.description, 0, 0);
+    try {
+      const details = await getPlaceDetails({ placeId: suggestion.placeId });
+      if (details) {
+        onPlaceSelected(details.formattedAddress, details.lat, details.lng);
+        return;
+      }
+    } catch {
+      // fall through to fallback
     }
+    // Fallback: use the description text without coordinates
+    onPlaceSelected(suggestion.description, 0, 0);
   }
 
   const accentColor = iconColor ?? t.textSecondary;

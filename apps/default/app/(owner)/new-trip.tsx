@@ -11,13 +11,13 @@ import {
   ActivityIndicator,
   Platform,
 } from "react-native";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation, useAction } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import PlacesInput from "../../components/PlacesInput";
-import { getDirectionsRoute, type RoutePoint } from "../../lib/googleMaps";
+import { type RoutePoint } from "../../lib/googleMaps";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
@@ -274,6 +274,7 @@ export default function NewTripScreen() {
   const activeTrips = useQuery(api.trips.listActive) ?? [];
   const allTrips = useQuery(api.trips.listAll) ?? [];
   const createTrip = useMutation(api.trips.createTrip);
+  const getDirections = useAction(api.maps.getDirections);
 
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<Id<"customers"> | null>(null);
@@ -295,8 +296,9 @@ export default function NewTripScreen() {
   // Fetch route preview when both coords are set
   useEffect(() => {
     if (pickupLat && pickupLng && dropoffLat && dropoffLng) {
-      getDirectionsRoute(pickupLat, pickupLng, dropoffLat, dropoffLng)
-        .then(setRoutePoints);
+      getDirections({ originLat: pickupLat, originLng: pickupLng, destLat: dropoffLat, destLng: dropoffLng })
+        .then(setRoutePoints)
+        .catch(() => setRoutePoints([]));
     } else {
       setRoutePoints([]);
     }
