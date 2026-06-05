@@ -6,7 +6,6 @@ import {
   ScrollView,
   TouchableOpacity,
   useWindowDimensions,
-  Alert,
 } from "react-native";
 import { useQuery } from "convex/react";
 import { useAuthActions } from "@convex-dev/auth/react";
@@ -109,12 +108,31 @@ function createStyles(t: Theme) {
 
     // Logout
     logoutBtn: {
-      marginHorizontal: 20, marginTop: 28, marginBottom: 32,
+      marginHorizontal: 20, marginTop: 28, marginBottom: 8,
       borderRadius: 14, paddingVertical: 16,
       borderWidth: 1.5, borderColor: "#DC2626",
       flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
     },
     logoutText: { color: "#DC2626", fontWeight: "700", fontSize: 15 },
+    // Inline logout confirmation (replaces Alert.alert — works on web + native)
+    logoutConfirmBox: {
+      marginHorizontal: 20, marginTop: 16, marginBottom: 8,
+      backgroundColor: t.surface, borderRadius: 14,
+      padding: 16, borderWidth: 1, borderColor: "#DC262630",
+    },
+    logoutConfirmText: { fontSize: 14, color: t.text, textAlign: "center", marginBottom: 14, fontWeight: "500" },
+    logoutConfirmRow: { flexDirection: "row", gap: 10 },
+    logoutCancelBtn: {
+      flex: 1, borderRadius: 10, paddingVertical: 12,
+      alignItems: "center", backgroundColor: t.bgTertiary,
+      borderWidth: 1, borderColor: t.border,
+    },
+    logoutCancelText: { color: t.text, fontWeight: "600", fontSize: 14 },
+    logoutConfirmBtn: {
+      flex: 1, borderRadius: 10, paddingVertical: 12,
+      alignItems: "center", backgroundColor: "#DC2626",
+    },
+    logoutConfirmBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
 
     // Modal
     modalOverlay: {
@@ -174,6 +192,7 @@ export default function OwnerProfile() {
   const payments = useQuery(api.payments.getSummaryByOwner);
 
   const toast = useToast();
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   const name = profile?.name ?? "Owner";
   const memberYear = profile?._creationTime
@@ -181,24 +200,10 @@ export default function OwnerProfile() {
     : new Date().getFullYear();
   const initials = name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
-  function handleLogout() {
-    Alert.alert("Log Out", "Are you sure you want to log out?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Log Out",
-        style: "destructive",
-        onPress: async () => {
-          try {
-            await signOut();
-          } catch {
-            // ignore sign-out errors
-          } finally {
-            // Always navigate — signOut may throw but auth state is cleared
-            router.replace("/auth");
-          }
-        },
-      },
-    ]);
+  async function performLogout() {
+    setConfirmingLogout(false);
+    try { await signOut(); } catch { /* ignore */ }
+    finally { router.replace("/auth"); }
   }
 
   const menuItems = [
@@ -298,10 +303,24 @@ export default function OwnerProfile() {
         </View>
 
         {/* Logout */}
-        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={18} color="#DC2626" />
-          <Text style={styles.logoutText}>Logout</Text>
-        </TouchableOpacity>
+        {confirmingLogout ? (
+          <View style={styles.logoutConfirmBox}>
+            <Text style={styles.logoutConfirmText}>Are you sure you want to log out?</Text>
+            <View style={styles.logoutConfirmRow}>
+              <TouchableOpacity style={styles.logoutCancelBtn} onPress={() => setConfirmingLogout(false)}>
+                <Text style={styles.logoutCancelText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.logoutConfirmBtn} onPress={performLogout}>
+                <Text style={styles.logoutConfirmBtnText}>Yes, Log Out</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          <TouchableOpacity style={styles.logoutBtn} onPress={() => setConfirmingLogout(true)}>
+            <Ionicons name="log-out-outline" size={18} color="#DC2626" />
+            <Text style={styles.logoutText}>Logout</Text>
+          </TouchableOpacity>
+        )}
 
         <View style={styles.versionBadge}>
           <Text style={styles.versionText}>Velo v1.0.0</Text>
