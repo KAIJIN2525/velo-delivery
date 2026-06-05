@@ -5,8 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Modal,
-  TextInput,
   useWindowDimensions,
   Alert,
 } from "react-native";
@@ -163,8 +161,6 @@ function createStyles(t: Theme) {
   });
 }
 
-type ModalType = "personal" | "business" | "security" | "support" | null;
-
 export default function OwnerProfile() {
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
@@ -178,7 +174,6 @@ export default function OwnerProfile() {
   const payments = useQuery(api.payments.getSummaryByOwner);
 
   const toast = useToast();
-  const [modal, setModal] = useState<ModalType>(null);
 
   const name = profile?.name ?? "Owner";
   const memberYear = profile?._creationTime
@@ -186,10 +181,22 @@ export default function OwnerProfile() {
     : new Date().getFullYear();
   const initials = name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 
-  function handleLogout() {
+  async function handleLogout() {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
-      { text: "Log Out", style: "destructive", onPress: () => { toast.info("Signed out. See you soon!"); signOut(); } },
+      {
+        text: "Log Out",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            toast.info("Signing out…");
+            await signOut();
+            router.replace("/auth");
+          } catch {
+            toast.error("Sign out failed. Please try again.");
+          }
+        },
+      },
     ]);
   }
 
@@ -203,7 +210,7 @@ export default function OwnerProfile() {
 
   function handleMenuPress(key: string) {
     if (key === "payments") { router.push("/(owner)/payments"); return; }
-    setModal(key as ModalType);
+    router.push(`/(owner)/profile-detail?type=${key}`);
   }
 
   const content = (
@@ -226,7 +233,7 @@ export default function OwnerProfile() {
             <View style={[styles.avatar, { backgroundColor: avatarColor(name) }]}>
               <Text style={styles.avatarInitials}>{initials}</Text>
             </View>
-            <TouchableOpacity style={styles.editBtn} onPress={() => setModal("personal")}>
+            <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/(owner)/profile-detail?type=personal")}>
               <Ionicons name="pencil" size={15} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -300,107 +307,6 @@ export default function OwnerProfile() {
         </View>
       </ScrollView>
 
-      {/* ── Personal Details modal ── */}
-      <Modal visible={modal === "personal"} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Personal Details</Text>
-            <View style={styles.modalSection}>
-              <Text style={styles.modalLabel}>FULL NAME</Text>
-              <Text style={styles.modalValue}>{profile?.name ?? "—"}</Text>
-            </View>
-            <View style={styles.modalSection}>
-              <Text style={styles.modalLabel}>PHONE</Text>
-              <Text style={styles.modalValue}>{profile?.phone ?? "Not set"}</Text>
-            </View>
-            <View style={styles.modalSection}>
-              <Text style={styles.modalLabel}>ROLE</Text>
-              <Text style={styles.modalValue}>Business Owner</Text>
-            </View>
-            <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setModal(null)}>
-              <Text style={styles.modalCloseBtnText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Business Settings modal ── */}
-      <Modal visible={modal === "business"} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Business Settings</Text>
-            {[
-              { label: "Active Riders", value: String(riders.filter((r) => r.isActive).length) },
-              { label: "Total Fleet", value: String(riders.length) },
-              { label: "Total Paid Out", value: payments ? `${payments.totalPaid.toLocaleString("en", { minimumFractionDigits: 2 })}` : "—" },
-              { label: "Payments Made", value: payments ? String(payments.paidCount) : "—" },
-            ].map((row) => (
-              <View key={row.label} style={styles.modalRow}>
-                <Text style={styles.modalRowLabel}>{row.label}</Text>
-                <Text style={styles.modalRowValue}>{row.value}</Text>
-              </View>
-            ))}
-            <TouchableOpacity style={[styles.modalCloseBtn, { marginTop: 20 }]} onPress={() => setModal(null)}>
-              <Text style={styles.modalCloseBtnText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Security modal ── */}
-      <Modal visible={modal === "security"} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Security</Text>
-            {[
-              { icon: "lock-closed-outline" as const, label: "Password",         value: "••••••••" },
-              { icon: "phone-portrait-outline" as const, label: "2-Step Auth",   value: "Recommended" },
-              { icon: "time-outline" as const, label: "Session Timeout",         value: "30 days" },
-              { icon: "eye-off-outline" as const, label: "Activity Log",         value: "View →" },
-            ].map((row) => (
-              <View key={row.label} style={styles.modalRow}>
-                <Ionicons name={row.icon} size={18} color={t.textSecondary} />
-                <Text style={styles.modalRowLabel}>{row.label}</Text>
-                <Text style={styles.modalRowValue}>{row.value}</Text>
-              </View>
-            ))}
-            <TouchableOpacity style={[styles.modalCloseBtn, { marginTop: 20 }]} onPress={() => setModal(null)}>
-              <Text style={styles.modalCloseBtnText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-
-      {/* ── Support modal ── */}
-      <Modal visible={modal === "support"} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Support</Text>
-            <Text style={styles.modalText}>
-              Need help? Our team is here to assist you with your fleet management and dispatch operations.
-            </Text>
-            {[
-              { icon: "mail-outline" as const,      label: "Email Support",  value: "support@velo.app" },
-              { icon: "chatbubble-outline" as const, label: "Live Chat",      value: "Available 9–5" },
-              { icon: "document-text-outline" as const, label: "Docs",       value: "docs.velo.app" },
-              { icon: "logo-github" as const,        label: "Report a Bug",  value: "GitHub Issues" },
-            ].map((row) => (
-              <View key={row.label} style={styles.modalRow}>
-                <Ionicons name={row.icon} size={18} color={t.textSecondary} />
-                <Text style={styles.modalRowLabel}>{row.label}</Text>
-                <Text style={styles.modalRowValue}>{row.value}</Text>
-              </View>
-            ))}
-            <TouchableOpacity style={[styles.modalCloseBtn, { marginTop: 20 }]} onPress={() => setModal(null)}>
-              <Text style={styles.modalCloseBtnText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 

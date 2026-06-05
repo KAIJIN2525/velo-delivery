@@ -253,7 +253,12 @@ export default function PaymentsScreen() {
       {/* Top bar */}
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
-          <Ionicons name="menu-outline" size={22} color="#FFFFFF" />
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center", marginRight: 4 }}
+          >
+            <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
+          </TouchableOpacity>
           <Text style={styles.topBarTitle}>Payments</Text>
         </View>
         <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>

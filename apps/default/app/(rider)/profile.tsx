@@ -205,7 +205,17 @@ export default function RiderProfile() {
         ))}
       </View>
 
-      <TouchableOpacity style={styles.signOutBtn} onPress={() => { toast.info("Signed out. See you soon!"); signOut(); }}>
+      <TouchableOpacity
+        style={styles.signOutBtn}
+        onPress={async () => {
+          try {
+            toast.info("Signing out…");
+            await signOut();
+          } catch {
+            toast.error("Sign out failed. Please try again.");
+          }
+        }}
+      >
         <Ionicons name="log-out-outline" size={18} color={t.text} />
         <Text style={styles.signOutText}>Sign Out</Text>
       </TouchableOpacity>
