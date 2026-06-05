@@ -45,11 +45,12 @@ function ToastBubble({ item, onDone }: { item: ToastItem; onDone: () => void }) 
   const anim = useRef(new Animated.Value(0)).current;
   const config = TOAST_COLORS[item.type];
 
+  const native = Platform.OS !== "web";
   React.useEffect(() => {
     Animated.sequence([
-      Animated.spring(anim, { toValue: 1, useNativeDriver: true, bounciness: 6 }),
+      Animated.spring(anim, { toValue: 1, useNativeDriver: native, bounciness: 6 }),
       Animated.delay(2600),
-      Animated.timing(anim, { toValue: 0, duration: 250, useNativeDriver: true }),
+      Animated.timing(anim, { toValue: 0, duration: 250, useNativeDriver: native }),
     ]).start(onDone);
   }, []);
 
