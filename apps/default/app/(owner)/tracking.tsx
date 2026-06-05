@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -31,10 +31,17 @@ let Marker: React.ComponentType<{
   onPress?: () => void;
   children?: React.ReactNode;
 }> | null = null;
+let Polyline: React.ComponentType<{
+  coordinates: { latitude: number; longitude: number }[];
+  strokeColor?: string;
+  strokeWidth?: number;
+  lineDashPattern?: number[];
+}> | null = null;
 if (Platform.OS !== "web") {
   const maps = require("react-native-maps");
   MapView = maps.default;
   Marker = maps.Marker;
+  Polyline = maps.Polyline;
 }
 
 // ─── Custom map style (dark architectural — gray base, white roads) ───────────
@@ -214,6 +221,7 @@ export default function TrackingScreen() {
 
   const riders     = useQuery(api.riders.listAll) ?? [];
   const allTrips   = useQuery(api.trips.listAll) ?? [];
+  const mapRef = useRef<any>(null);
 
   const [showList, setShowList]           = useState(false);
   const [selectedRider, setSelectedRider] = useState<(typeof riders)[0] | null>(null);
@@ -227,6 +235,17 @@ export default function TrackingScreen() {
 
   const activeRiders = riders.filter((r) => r.isActive);
   const locatedRiders = activeRiders.filter((r) => r.currentLatitude && r.currentLongitude);
+
+  // Smoothly re-centre the map when rider positions update
+  useEffect(() => {
+    if (!mapRef.current || locatedRiders.length === 0) return;
+    const avgLat = locatedRiders.reduce((s, r) => s + r.currentLatitude!, 0) / locatedRiders.length;
+    const avgLng = locatedRiders.reduce((s, r) => s + r.currentLongitude!, 0) / locatedRiders.length;
+    mapRef.current.animateToRegion(
+      { latitude: avgLat, longitude: avgLng, latitudeDelta: 0.06, longitudeDelta: 0.06 },
+      800
+    );
+  }, [locatedRiders.map((r) => `${r.currentLatitude},${r.currentLongitude}`).join("|")]);
 
   function getActiveTrip(riderId: string) {
     return allTrips.find((t: Record<string, unknown>) =>
@@ -244,11 +263,33 @@ export default function TrackingScreen() {
       {/* Full-screen map */}
       {Platform.OS !== "web" && MapView && Marker ? (
         <MapView
+          ref={mapRef}
           style={styles.map}
           region={region}
           customMapStyle={VELO_MAP_STYLE}
           onPress={() => { setSelectedRider(null); setShowList(false); }}
         >
+          {/* Route line to dropoff for each busy rider (if trip coords available) */}
+          {Polyline && locatedRiders
+            .filter((r) => r.status === "busy")
+            .map((rider) => {
+              const trip = getActiveTrip(rider._id) as Record<string, unknown> | undefined;
+              const dLat = trip?.dropoffLat as number | undefined;
+              const dLng = trip?.dropoffLng as number | undefined;
+              if (!dLat || !dLng) return null;
+              return (
+                <Polyline
+                  key={`route-${rider._id}`}
+                  coordinates={[
+                    { latitude: rider.currentLatitude!, longitude: rider.currentLongitude! },
+                    { latitude: dLat, longitude: dLng },
+                  ]}
+                  strokeColor="rgba(255,255,255,0.6)"
+                  strokeWidth={2}
+                  lineDashPattern={[8, 4]}
+                />
+              );
+            })}
           {locatedRiders.map((rider) => (
             <Marker
               key={rider._id}

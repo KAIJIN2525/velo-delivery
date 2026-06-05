@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  TextInput,
   Alert,
   useWindowDimensions,
   ActivityIndicator,
@@ -16,6 +16,8 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
+import PlacesInput from "../../components/PlacesInput";
+import { getDirectionsRoute, type RoutePoint } from "../../lib/googleMaps";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
@@ -276,7 +278,12 @@ export default function NewTripScreen() {
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<Id<"customers"> | null>(null);
   const [pickupAddress, setPickupAddress] = useState("");
+  const [pickupLat, setPickupLat]   = useState(0);
+  const [pickupLng, setPickupLng]   = useState(0);
   const [dropoffAddress, setDropoffAddress] = useState("");
+  const [dropoffLat, setDropoffLat] = useState(0);
+  const [dropoffLng, setDropoffLng] = useState(0);
+  const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
   const [selectedRiderId, setSelectedRiderId] = useState<Id<"riders"> | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
@@ -284,6 +291,16 @@ export default function NewTripScreen() {
 
   const selectedCustomer = customers.find((c) => c._id === selectedCustomerId);
   const selectedRider = availableRiders.find((r) => r._id === selectedRiderId);
+
+  // Fetch route preview when both coords are set
+  useEffect(() => {
+    if (pickupLat && pickupLng && dropoffLat && dropoffLng) {
+      getDirectionsRoute(pickupLat, pickupLng, dropoffLat, dropoffLng)
+        .then(setRoutePoints);
+    } else {
+      setRoutePoints([]);
+    }
+  }, [pickupLat, pickupLng, dropoffLat, dropoffLng]);
 
   const filteredCustomers = customerSearch
     ? customers.filter((c) => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
@@ -303,9 +320,9 @@ export default function NewTripScreen() {
       await createTrip({
         customerId: selectedCustomerId,
         pickupAddress: pickupAddress.trim(),
-        pickupLat: 0, pickupLng: 0,
+        pickupLat, pickupLng,
         dropoffAddress: dropoffAddress.trim(),
-        dropoffLat: 0, dropoffLng: 0,
+        dropoffLat, dropoffLng,
         assignedRiderId: selectedRiderId ?? undefined,
       });
       Alert.alert("Dispatched!", "Trip created successfully.", [{
@@ -398,36 +415,40 @@ export default function NewTripScreen() {
           )}
         </View>
 
-        {/* Pickup */}
+        {/* Pickup — Google Places autocomplete */}
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>PICKUP ADDRESS</Text>
-          <View style={styles.inputRow}>
-            <Ionicons name="location-outline" size={16} color={t.textSecondary} />
-            <TextInput
-              style={styles.inputText}
-              placeholder="Enter pickup address..."
-              placeholderTextColor={t.placeholder}
-              value={pickupAddress}
-              onChangeText={setPickupAddress}
-              onFocus={() => { setShowCustomerDropdown(false); setShowRiderDropdown(false); }}
-            />
-          </View>
+          <PlacesInput
+            value={pickupAddress}
+            onChangeText={(t) => { setPickupAddress(t); setPickupLat(0); setPickupLng(0); setShowCustomerDropdown(false); }}
+            onPlaceSelected={(addr, lat, lng) => { setPickupAddress(addr); setPickupLat(lat); setPickupLng(lng); }}
+            placeholder="Search pickup address..."
+            icon="location-outline"
+            iconColor={t.success}
+          />
+          {pickupLat !== 0 && (
+            <Text style={{ fontSize: 11, color: t.success, marginTop: 4, marginLeft: 2 }}>
+              ✓ Location confirmed ({pickupLat.toFixed(4)}, {pickupLng.toFixed(4)})
+            </Text>
+          )}
         </View>
 
-        {/* Dropoff */}
+        {/* Dropoff — Google Places autocomplete */}
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>DROPOFF ADDRESS</Text>
-          <View style={styles.inputRow}>
-            <Ionicons name="flag-outline" size={16} color={t.textSecondary} />
-            <TextInput
-              style={styles.inputText}
-              placeholder="Enter destination address..."
-              placeholderTextColor={t.placeholder}
-              value={dropoffAddress}
-              onChangeText={setDropoffAddress}
-              onFocus={() => { setShowCustomerDropdown(false); setShowRiderDropdown(false); }}
-            />
-          </View>
+          <PlacesInput
+            value={dropoffAddress}
+            onChangeText={(t) => { setDropoffAddress(t); setDropoffLat(0); setDropoffLng(0); setShowCustomerDropdown(false); }}
+            onPlaceSelected={(addr, lat, lng) => { setDropoffAddress(addr); setDropoffLat(lat); setDropoffLng(lng); }}
+            placeholder="Search destination address..."
+            icon="flag-outline"
+            iconColor={t.danger}
+          />
+          {dropoffLat !== 0 && (
+            <Text style={{ fontSize: 11, color: t.success, marginTop: 4, marginLeft: 2 }}>
+              ✓ Location confirmed ({dropoffLat.toFixed(4)}, {dropoffLng.toFixed(4)})
+            </Text>
+          )}
         </View>
 
         {/* Assign rider */}
@@ -496,7 +517,21 @@ export default function NewTripScreen() {
             mapType="satellite"
             region={mapRegion}
             initialRegion={mapRegion}
-          />
+          >
+            {pickupLat !== 0 && Marker && (
+              <Marker coordinate={{ latitude: pickupLat, longitude: pickupLng }} pinColor="#22C55E" />
+            )}
+            {dropoffLat !== 0 && Marker && (
+              <Marker coordinate={{ latitude: dropoffLat, longitude: dropoffLng }} pinColor="#DC2626" />
+            )}
+            {routePoints.length > 1 && Polyline && (
+              <Polyline
+                coordinates={routePoints}
+                strokeColor="#FFFFFF"
+                strokeWidth={3}
+              />
+            )}
+          </MapView>
         ) : (
           <View style={styles.mapPlaceholder}>
             <Ionicons name="map-outline" size={36} color="rgba(255,255,255,0.25)" />

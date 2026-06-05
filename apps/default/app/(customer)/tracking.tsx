@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useRef, useState } from "react";
+import React, { useMemo, useEffect, useRef, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -16,11 +16,13 @@ import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 
 // react-native-maps only works on native
 let MapView: React.ComponentType<{
+  ref?: React.Ref<any>;
   style?: object;
   region?: object;
   initialRegion?: object;
   children?: React.ReactNode;
   showsUserLocation?: boolean;
+  customMapStyle?: object[];
 }> | null = null;
 let Marker: React.ComponentType<{
   coordinate: { latitude: number; longitude: number };
@@ -28,12 +30,20 @@ let Marker: React.ComponentType<{
   description?: string;
   pinColor?: string;
   anchor?: { x: number; y: number };
+  children?: React.ReactNode;
+}> | null = null;
+let Polyline: React.ComponentType<{
+  coordinates: { latitude: number; longitude: number }[];
+  strokeColor?: string;
+  strokeWidth?: number;
+  lineDashPattern?: number[];
 }> | null = null;
 
 if (Platform.OS !== "web") {
   const maps = require("react-native-maps");
   MapView = maps.default;
   Marker = maps.Marker;
+  Polyline = maps.Polyline;
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -271,6 +281,7 @@ export default function CustomerTracking() {
   const activeTrip = useQuery(api.trips.getMyActiveCustomerTrip);
   const notifications = useQuery(api.notifications.listMine) ?? [];
   const markAllRead = useMutation(api.notifications.markAllRead);
+  const mapRef = useRef<any>(null);
 
   // Re-render every minute to keep ETA countdown fresh
   const [, setTick] = useState(0);
@@ -278,6 +289,17 @@ export default function CustomerTracking() {
     const id = setInterval(() => setTick((n) => n + 1), 60000);
     return () => clearInterval(id);
   }, []);
+
+  // Smoothly follow the rider as they move
+  const riderLat = activeTrip?.riderCurrentLat as number | null;
+  const riderLng = activeTrip?.riderCurrentLng as number | null;
+  useEffect(() => {
+    if (!mapRef.current || !riderLat || !riderLng) return;
+    mapRef.current.animateToRegion(
+      { latitude: riderLat, longitude: riderLng, latitudeDelta: 0.03, longitudeDelta: 0.03 },
+      1000  // 1-second smooth pan
+    );
+  }, [riderLat, riderLng]);
 
   if (activeTrip === undefined) {
     return (
@@ -323,7 +345,7 @@ export default function CustomerTracking() {
             <StatusBanner trip={activeTrip} t={t} styles={styles} />
 
             {/* ─── Live map ─── */}
-            <LiveMap trip={activeTrip} t={t} styles={styles} />
+            <LiveMap trip={activeTrip} t={t} styles={styles} mapRef={mapRef} />
 
             {/* ─── Progress stepper ─── */}
             <ProgressStepper trip={activeTrip} t={t} styles={styles} />
@@ -425,12 +447,24 @@ function StatusBanner({
   );
 }
 
+const CUSTOMER_MAP_STYLE = [
+  { elementType: "geometry", stylers: [{ color: "#1a1a2e" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#8888aa" }] },
+  { featureType: "road", elementType: "geometry.fill", stylers: [{ color: "#2d2d4e" }] },
+  { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#3d3d6e" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#000022" }] },
+  { featureType: "poi", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+];
+
 function LiveMap({
   trip,
   t,
   styles,
+  mapRef,
 }: {
   trip: TripData;
+  mapRef: React.RefObject<any>;
   t: Theme;
   styles: ReturnType<typeof createStyles>;
 }) {
@@ -477,7 +511,25 @@ function LiveMap({
 
   return (
     <View style={styles.mapContainer}>
-      <MapView style={{ flex: 1 }} region={region} initialRegion={region}>
+      <MapView
+        ref={mapRef}
+        style={{ flex: 1 }}
+        region={region}
+        initialRegion={region}
+        customMapStyle={CUSTOMER_MAP_STYLE}
+      >
+        {/* Dashed route line: rider → dropoff */}
+        {hasRiderGPS && hasDestCoords && Polyline && (
+          <Polyline
+            coordinates={[
+              { latitude: riderLat!, longitude: riderLng! },
+              { latitude: dropLat, longitude: dropLng },
+            ]}
+            strokeColor="#3B82F6"
+            strokeWidth={3}
+            lineDashPattern={[10, 5]}
+          />
+        )}
         {/* Rider's current position */}
         {hasRiderGPS && (
           <Marker
