@@ -5,7 +5,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
   ActivityIndicator,
   Platform,
   Linking,
@@ -17,7 +16,21 @@ import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
 import { useRouter } from "expo-router";
+
+// Straight-line distance in km between two coordinates
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+const ACTIVE_STATUSES = ["assigned", "picked_up", "in_transit"];
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function tripId(id: string) { return `#VLO-${id.slice(-4).toUpperCase()}`; }
@@ -120,9 +133,21 @@ function createStyles(t: Theme) {
       borderColor: t.bg === "#FFFFFF" ? "#DDD6CC" : "#2D2D2D",
       marginBottom: 12,
     },
+    tripCardPending: { borderColor: t.accent, borderWidth: 2 },
+    cardMetaRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    nextChip: {
+      backgroundColor: t.success, borderRadius: 6,
+      paddingHorizontal: 7, paddingVertical: 2,
+    },
+    nextChipText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
+    distText: { fontSize: 11, fontWeight: "700", color: t.textSecondary },
+    tripIdSmall: { fontSize: 11, fontWeight: "700", color: t.textTertiary },
+    cardActions: { marginTop: 14, gap: 10 },
+    deliverBtnGreen: { backgroundColor: t.success },
     tripCardTopRow: {
       flexDirection: "row",
-      justifyContent: "flex-end",
+      justifyContent: "space-between",
+      alignItems: "center",
       marginBottom: 14,
     },
     inTransitChip: {
@@ -200,24 +225,21 @@ function createStyles(t: Theme) {
     },
     etaText: { fontSize: 13, fontWeight: "700", color: "#000000" },
 
-    // Mark Delivered
+    // Mark Delivered (inside card)
     deliverBtn: {
-      marginHorizontal: 16,
       backgroundColor: "#000000",
       borderRadius: 14,
-      paddingVertical: 18,
+      paddingVertical: 16,
       alignItems: "center",
       flexDirection: "row",
       justifyContent: "center",
       gap: 10,
-      marginBottom: 14,
     },
-    deliverBtnGreen: { backgroundColor: t.success },
     deliverBtnText: { color: "#FFFFFF", fontSize: 16, fontWeight: "800" },
     deliverBtnLoading: { opacity: 0.5 },
 
     // Accept / Decline buttons (for pending state)
-    actionRow: { gap: 10, paddingHorizontal: 16, marginBottom: 14 },
+    actionRow: { gap: 10 },
     acceptBtn: {
       backgroundColor: "#000000", borderRadius: 14,
       paddingVertical: 17, alignItems: "center",
@@ -303,7 +325,6 @@ export default function RiderHome() {
   const router = useRouter();
 
   const rider       = useQuery(api.riders.getMyRider);
-  const activeTrip  = useQuery(api.trips.getMyActiveRiderTrip);
   const allTrips    = useQuery(api.trips.listMyRiderTrips) ?? [];
   const earnings    = useQuery(api.payments.getEarningsByRider);
   const notifications = useQuery(api.notifications.listMine) ?? [];
@@ -313,9 +334,11 @@ export default function RiderHome() {
   const setRiderStatus  = useMutation(api.riders.updateStatus);
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const saveDeliveryPhoto = useMutation(api.trips.saveDeliveryPhoto);
+  const confirm = useConfirm();
 
-  const [photoUri, setPhotoUri]   = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
+  // Photo is tracked per-trip (rider may have several active deliveries)
+  const [photoForTrip, setPhotoForTrip] = useState<{ id: string; uri: string } | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (Platform.OS === "web") return;
@@ -334,60 +357,61 @@ export default function RiderHome() {
     return () => { sub?.remove(); };
   }, []);
 
-  async function handleAction(action: string) {
-    if (!activeTrip) return;
+  async function handleAction(tripId: string, action: string) {
     try {
       if (action === "accept") {
-        await updateStatus({ tripId: activeTrip._id, status: "assigned" });
-        toast.success("Trip accepted! Head to the pickup location.");
+        await updateStatus({ tripId: tripId as any, status: "assigned" });
+        toast.success("Trip accepted! It's now in your queue.");
       } else if (action === "arrived") {
-        await updateStatus({ tripId: activeTrip._id, status: "picked_up" });
-        toast.success("Arrived at pickup! Collect the package.");
+        await updateStatus({ tripId: tripId as any, status: "picked_up" });
+        toast.success("Marked as picked up.");
       } else if (action === "start") {
-        await updateStatus({ tripId: activeTrip._id, status: "in_transit" });
+        await updateStatus({ tripId: tripId as any, status: "in_transit" });
         toast.success("Delivery started! Head to the dropoff.");
       } else if (action === "decline") {
-        Alert.alert("Decline Trip", "Are you sure you want to decline?", [
-          { text: "Keep", style: "cancel" },
-          { text: "Decline", style: "destructive", onPress: () => {
-            void updateStatus({ tripId: activeTrip._id, status: "cancelled" });
-            toast.info("Trip declined.");
-          }},
-        ]);
+        const ok = await confirm({
+          title: "Decline Trip?",
+          message: "This dispatch will be returned to your fleet owner.",
+          confirmText: "Decline",
+          destructive: true,
+          icon: "close-circle-outline",
+        });
+        if (!ok) return;
+        await updateStatus({ tripId: tripId as any, status: "cancelled" });
+        toast.info("Trip declined.");
       }
     } catch {
       toast.error("Failed to update trip status. Try again.");
     }
   }
 
-  async function handleTakePhoto() {
+  async function handleTakePhoto(tripId: string) {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== "granted") { toast.error("Camera access needed for delivery photos."); return; }
     const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
     if (!result.canceled && result.assets[0]) {
-      setPhotoUri(result.assets[0].uri);
+      setPhotoForTrip({ id: tripId, uri: result.assets[0].uri });
       toast.success("Photo ready — tap Mark Delivered to complete.");
     }
   }
 
-  async function handleDeliver() {
-    if (!activeTrip) return;
-    setUploading(true);
+  async function handleDeliver(tripId: string) {
+    setUploadingId(tripId);
     try {
-      if (photoUri) {
+      if (photoForTrip && photoForTrip.id === tripId) {
         const url = await generateUploadUrl();
-        const res = await fetch(photoUri);
+        const res = await fetch(photoForTrip.uri);
         const blob = await res.blob();
         const up = await fetch(url, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
         const { storageId } = await up.json() as { storageId: string };
-        await saveDeliveryPhoto({ tripId: activeTrip._id, storageId: storageId as any });
+        await saveDeliveryPhoto({ tripId: tripId as any, storageId: storageId as any });
       }
-      await updateStatus({ tripId: activeTrip._id, status: "delivered" });
+      await updateStatus({ tripId: tripId as any, status: "delivered" });
       toast.success("Delivery complete! Great work.");
-      setPhotoUri(null);
+      setPhotoForTrip((p) => (p?.id === tripId ? null : p));
     } catch {
       toast.error("Failed to mark delivery. Please try again.");
-    } finally { setUploading(false); }
+    } finally { setUploadingId(null); }
   }
 
   function openMaps(address: string) {
@@ -415,12 +439,162 @@ export default function RiderHome() {
   const todayEarnings = earnings?.thisMonthEarned ?? 0;
   const unreadNotifs = notifications.filter((n) => !n.isRead);
 
+  // Newly dispatched trips awaiting accept/decline
+  const pendingDispatches = (allTrips as Record<string, unknown>[]).filter(
+    (trip) => trip.status === "pending"
+  );
+
+  // Accepted trips in progress — sorted by distance from rider to the next stop.
+  // Before pickup the next stop is the pickup; after pickup it's the dropoff.
+  const rLat = rider?.currentLatitude;
+  const rLng = rider?.currentLongitude;
+  const activeQueue = (allTrips as Record<string, unknown>[])
+    .filter((trip) => ACTIVE_STATUSES.includes(trip.status as string))
+    .map((trip) => {
+      const beforePickup = trip.status === "assigned";
+      const tLat = (beforePickup ? trip.pickupLat : trip.dropoffLat) as number;
+      const tLng = (beforePickup ? trip.pickupLng : trip.dropoffLng) as number;
+      const dist =
+        rLat && rLng && tLat && tLng ? haversineKm(rLat, rLng, tLat, tLng) : Number.POSITIVE_INFINITY;
+      return { trip, dist };
+    })
+    .sort((a, b) => a.dist - b.dist);
+
   const mapRegion = {
     latitude: rider?.currentLatitude ?? 6.5244,
     longitude: rider?.currentLongitude ?? 3.3792,
     latitudeDelta: 0.04,
     longitudeDelta: 0.04,
   };
+
+  function renderCard(
+    trip: Record<string, unknown>,
+    isPending: boolean,
+    meta?: { dist: number; isNext: boolean }
+  ) {
+    const id = trip._id as string;
+    const status = trip.status as string;
+    const hasPhoto = photoForTrip?.id === id;
+    const isUploading = uploadingId === id;
+    const distLabel =
+      meta && meta.dist !== Number.POSITIVE_INFINITY
+        ? meta.dist < 1 ? `${Math.round(meta.dist * 1000)}m away` : `${meta.dist.toFixed(1)}km away`
+        : null;
+
+    return (
+      <View key={id} style={[styles.tripCard, isPending && styles.tripCardPending]}>
+        <View style={styles.tripCardTopRow}>
+          {isPending ? (
+            <View style={styles.newDispatchChip}>
+              <Text style={styles.newDispatchText}>NEW DISPATCH</Text>
+            </View>
+          ) : (
+            <View style={styles.inTransitChip}>
+              <Ionicons name="refresh-outline" size={12} color="#FFFFFF" />
+              <Text style={styles.inTransitText}>{STATUS_LABEL[status] ?? status.toUpperCase()}</Text>
+            </View>
+          )}
+          <View style={styles.cardMetaRow}>
+            {meta?.isNext && (
+              <View style={styles.nextChip}><Text style={styles.nextChipText}>NEXT</Text></View>
+            )}
+            {distLabel && <Text style={styles.distText}>{distLabel}</Text>}
+            <Text style={styles.tripIdSmall}>{tripId(id)}</Text>
+          </View>
+        </View>
+
+        {/* Pickup */}
+        <View style={styles.locationBlock}>
+          <View style={styles.locationRow}>
+            <View style={styles.pickupIconCircle}>
+              <Ionicons name="walk-outline" size={20} color="#FFFFFF" />
+            </View>
+            <View style={styles.locationContent}>
+              <Text style={styles.locationLabel}>PICKUP</Text>
+              <Text style={styles.locationAddress} numberOfLines={2}>{trip.pickupAddress as string}</Text>
+              <TouchableOpacity style={styles.navigateBtn} onPress={() => openMaps(trip.pickupAddress as string)}>
+                <Ionicons name="navigate-outline" size={13} color="#FFFFFF" />
+                <Text style={styles.navigateBtnText}>NAVIGATE</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        <DashedLine />
+
+        {/* Dropoff */}
+        <View style={styles.locationBlock}>
+          <View style={styles.locationRow}>
+            <View style={styles.dropoffIconCircle}>
+              <Ionicons name="location-outline" size={20} color="#000000" />
+            </View>
+            <View style={styles.locationContent}>
+              <Text style={styles.locationLabel}>DROPOFF</Text>
+              <Text style={styles.locationAddress} numberOfLines={2}>{trip.dropoffAddress as string}</Text>
+              <TouchableOpacity style={styles.navigateBtn} onPress={() => openMaps(trip.dropoffAddress as string)}>
+                <Ionicons name="send-outline" size={13} color="#FFFFFF" />
+                <Text style={styles.navigateBtnText}>NAVIGATE</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* Per-trip actions */}
+        <View style={styles.cardActions}>
+          {isPending && (
+            <View style={styles.actionRow}>
+              <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAction(id, "accept")}>
+                <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+                <Text style={styles.acceptBtnText}>Accept Trip</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.declineBtn} onPress={() => handleAction(id, "decline")}>
+                <Text style={styles.declineBtnText}>Decline</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {status === "assigned" && (
+            <TouchableOpacity style={styles.deliverBtn} onPress={() => handleAction(id, "arrived")}>
+              <Ionicons name="location-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.deliverBtnText}>Arrived at Pickup</Text>
+            </TouchableOpacity>
+          )}
+          {status === "picked_up" && (
+            <TouchableOpacity style={styles.deliverBtn} onPress={() => handleAction(id, "start")}>
+              <Ionicons name="car-outline" size={20} color="#FFFFFF" />
+              <Text style={styles.deliverBtnText}>Start Delivery</Text>
+            </TouchableOpacity>
+          )}
+          {status === "in_transit" && (
+            <>
+              <TouchableOpacity
+                style={[styles.deliverBtn, { backgroundColor: hasPhoto ? t.accent : t.surface, borderWidth: hasPhoto ? 0 : 1, borderColor: t.border, marginBottom: 8 }]}
+                onPress={() => handleTakePhoto(id)}
+              >
+                <Ionicons name="camera-outline" size={20} color={hasPhoto ? "#FFFFFF" : t.text} />
+                <Text style={[styles.deliverBtnText, !hasPhoto && { color: t.text }]}>
+                  {hasPhoto ? "Retake Photo" : "Take Delivery Photo"}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.deliverBtn, styles.deliverBtnGreen, isUploading && styles.deliverBtnLoading]}
+                onPress={() => handleDeliver(id)}
+                disabled={isUploading}
+              >
+                {isUploading ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark-circle-outline" size={22} color="#FFFFFF" />
+                    <Text style={styles.deliverBtnText}>{hasPhoto ? "Mark Delivered with Photo" : "Mark Delivered"}</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
@@ -456,177 +630,62 @@ export default function RiderHome() {
         </View>
       </View>
 
-      {/* ── Section header ── */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionLabel}>CURRENT ASSIGNMENT</Text>
-        <View style={styles.sectionTitleRow}>
-          <Text style={styles.sectionTitle}>
-            {!activeTrip ? "No Active Trip" : activeTrip.status === "pending" ? "New Dispatch" : "Active Trip"}
+      {/* ── Live map (rider position) ── */}
+      <View style={styles.mapSection}>
+        {Platform.OS !== "web" && MapView ? (
+          <MapView
+            style={styles.mapView}
+            region={mapRegion}
+            initialRegion={mapRegion}
+            customMapStyle={DARK_MAP_STYLE}
+          />
+        ) : (
+          <View style={styles.mapPlaceholder}>
+            <Ionicons name="map-outline" size={36} color="rgba(255,255,255,0.2)" />
+          </View>
+        )}
+        <View style={styles.etaChip}>
+          <Text style={styles.etaText}>
+            {activeQueue.length > 0 ? `${activeQueue.length} stop${activeQueue.length > 1 ? "s" : ""} • nearest first` : "Your location"}
           </Text>
-          {activeTrip && (
-            <View style={styles.tripIdBadge}>
-              <Text style={styles.tripIdText}>{tripId(activeTrip._id as string)}</Text>
-            </View>
-          )}
         </View>
       </View>
 
-      {/* ── Main content ── */}
-      {!activeTrip ? (
-        /* Waiting state */
+      {/* ── New dispatches (awaiting accept) ── */}
+      {pendingDispatches.length > 0 && (
+        <>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>NEW DISPATCHES</Text>
+            <View style={styles.sectionTitleRow}>
+              <Text style={styles.sectionTitle}>
+                {pendingDispatches.length} Awaiting You
+              </Text>
+            </View>
+          </View>
+          {pendingDispatches.map((trip) => renderCard(trip, true))}
+        </>
+      )}
+
+      {/* ── Active queue (sorted nearest first) ── */}
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionLabel}>YOUR QUEUE</Text>
+        <View style={styles.sectionTitleRow}>
+          <Text style={styles.sectionTitle}>
+            {activeQueue.length === 0
+              ? "No Active Deliveries"
+              : `${activeQueue.length} Active ${activeQueue.length === 1 ? "Delivery" : "Deliveries"}`}
+          </Text>
+        </View>
+      </View>
+
+      {activeQueue.length === 0 && pendingDispatches.length === 0 ? (
         <View style={styles.waitingCard}>
           <Ionicons name="time-outline" size={44} color={t.textTertiary} />
           <Text style={styles.waitingTitle}>Waiting for Dispatch</Text>
           <Text style={styles.waitingSubtitle}>Stay online to receive new trips from your fleet owner.</Text>
         </View>
       ) : (
-        <>
-          {/* Trip card */}
-          <View style={styles.tripCard}>
-            <View style={styles.tripCardTopRow}>
-              {activeTrip.status === "pending" ? (
-                <View style={styles.newDispatchChip}>
-                  <Text style={styles.newDispatchText}>NEW DISPATCH</Text>
-                </View>
-              ) : (
-                <View style={styles.inTransitChip}>
-                  <Ionicons name="refresh-outline" size={12} color="#FFFFFF" />
-                  <Text style={styles.inTransitText}>
-                    {STATUS_LABEL[activeTrip.status as string] ?? (activeTrip.status as string).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-            </View>
-
-            {/* Pickup */}
-            <View style={styles.locationBlock}>
-              <View style={styles.locationRow}>
-                <View style={styles.pickupIconCircle}>
-                  <Ionicons name="walk-outline" size={20} color="#FFFFFF" />
-                </View>
-                <View style={styles.locationContent}>
-                  <Text style={styles.locationLabel}>PICKUP</Text>
-                  <Text style={styles.locationAddress} numberOfLines={2}>
-                    {activeTrip.pickupAddress as string}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.navigateBtn}
-                    onPress={() => openMaps(activeTrip.pickupAddress as string)}
-                  >
-                    <Ionicons name="navigate-outline" size={13} color="#FFFFFF" />
-                    <Text style={styles.navigateBtnText}>NAVIGATE</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-
-            <DashedLine />
-
-            {/* Dropoff */}
-            <View style={styles.locationBlock}>
-              <View style={styles.locationRow}>
-                <View style={styles.dropoffIconCircle}>
-                  <Ionicons name="location-outline" size={20} color="#000000" />
-                </View>
-                <View style={styles.locationContent}>
-                  <Text style={styles.locationLabel}>DROPOFF</Text>
-                  <Text style={styles.locationAddress} numberOfLines={2}>
-                    {activeTrip.dropoffAddress as string}
-                  </Text>
-                  <TouchableOpacity
-                    style={styles.navigateBtn}
-                    onPress={() => openMaps(activeTrip.dropoffAddress as string)}
-                  >
-                    <Ionicons name="send-outline" size={13} color="#FFFFFF" />
-                    <Text style={styles.navigateBtnText}>NAVIGATE</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </View>
-
-          {/* Map */}
-          <View style={styles.mapSection}>
-            {Platform.OS !== "web" && MapView ? (
-              <MapView
-                style={styles.mapView}
-                region={mapRegion}
-                initialRegion={mapRegion}
-                customMapStyle={DARK_MAP_STYLE}
-              />
-            ) : (
-              <View style={styles.mapPlaceholder}>
-                <Ionicons name="map-outline" size={36} color="rgba(255,255,255,0.2)" />
-              </View>
-            )}
-            <View style={styles.etaChip}>
-              <Text style={styles.etaText}>Est. Arrival: calculating…</Text>
-            </View>
-          </View>
-
-          {/* Action buttons */}
-          {activeTrip.status === "pending" && (
-            <View style={styles.actionRow}>
-              <TouchableOpacity style={styles.acceptBtn} onPress={() => handleAction("accept")}>
-                <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
-                <Text style={styles.acceptBtnText}>Accept Trip</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.declineBtn} onPress={() => handleAction("decline")}>
-                <Text style={styles.declineBtnText}>Decline</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          {activeTrip.status === "assigned" && (
-            <TouchableOpacity style={styles.deliverBtn} onPress={() => handleAction("arrived")}>
-              <Ionicons name="location-outline" size={20} color="#FFFFFF" />
-              <Text style={styles.deliverBtnText}>Arrived at Pickup</Text>
-            </TouchableOpacity>
-          )}
-          {activeTrip.status === "picked_up" && (
-            <TouchableOpacity style={styles.deliverBtn} onPress={() => handleAction("start")}>
-              <Ionicons name="car-outline" size={20} color="#FFFFFF" />
-              <Text style={styles.deliverBtnText}>Start Delivery</Text>
-            </TouchableOpacity>
-          )}
-          {activeTrip.status === "in_transit" && (
-            <>
-              {photoUri && (
-                <TouchableOpacity
-                  style={[styles.deliverBtn, { backgroundColor: t.accent, marginBottom: 8 }]}
-                  onPress={handleTakePhoto}
-                >
-                  <Ionicons name="camera-outline" size={20} color="#FFFFFF" />
-                  <Text style={styles.deliverBtnText}>Retake Photo</Text>
-                </TouchableOpacity>
-              )}
-              {!photoUri && (
-                <TouchableOpacity
-                  style={[styles.deliverBtn, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.border, marginBottom: 8 }]}
-                  onPress={handleTakePhoto}
-                >
-                  <Ionicons name="camera-outline" size={20} color={t.text} />
-                  <Text style={[styles.deliverBtnText, { color: t.text }]}>Take Delivery Photo</Text>
-                </TouchableOpacity>
-              )}
-              <TouchableOpacity
-                style={[styles.deliverBtn, uploading && styles.deliverBtnLoading]}
-                onPress={handleDeliver}
-                disabled={uploading}
-              >
-                {uploading ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="checkmark-circle-outline" size={22} color="#FFFFFF" />
-                    <Text style={styles.deliverBtnText}>
-                      {photoUri ? "Mark Delivered with Photo" : "Mark Delivered"}
-                    </Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </>
-          )}
-        </>
+        activeQueue.map(({ trip, dist }, i) => renderCard(trip, false, { dist, isNext: i === 0 }))
       )}
 
       {/* ── Stats ── */}

@@ -196,10 +196,10 @@ export const updateStatus = mutation({
     if (!trip) throw new Error("Trip not found");
 
     const updates: Record<string, unknown> = { status: args.status };
-    if (args.status === "assigned" && trip.assignedRiderId) {
-      // Rider has accepted — mark them as busy
-      await ctx.db.patch(trip.assignedRiderId, { status: "busy" });
-    }
+    // NOTE: a rider may hold multiple active trips at once (a queue), so we
+    // no longer flip rider.status to "busy"/"available" automatically here.
+    // Availability is controlled by the rider's manual online/offline toggle,
+    // which keeps them eligible for additional dispatches.
     if (args.status === "picked_up") updates.pickedUpAt = Date.now();
     if (args.status === "delivered") {
       updates.deliveredAt = Date.now();
@@ -209,26 +209,23 @@ export const updateStatus = mutation({
       if (trip.assignedRiderId) {
         const rider = await ctx.db.get(trip.assignedRiderId);
         if (rider) {
+          // Only count the completed delivery — leave availability untouched
           await ctx.db.patch(trip.assignedRiderId, {
-            status: "available",
             totalDeliveries: rider.totalDeliveries + 1,
           });
         }
       }
-    }
-    if (args.status === "cancelled" && trip.assignedRiderId) {
-      await ctx.db.patch(trip.assignedRiderId, { status: "available" });
     }
 
     await ctx.db.patch(args.tripId, updates);
 
     const customer = await ctx.db.get(trip.customerId);
     const msgMap: Record<string, string> = {
-      assigned: "Your rider has accepted and is on the way to pick up!",
-      picked_up: "Your package has been picked up!",
-      in_transit: "Your delivery is on the way!",
-      delivered: "Your package has been delivered!",
-      cancelled: "Your trip has been cancelled.",
+      assigned: "A rider accepted your delivery! Open Track to see their live location and ETA.",
+      picked_up: "Your package has been picked up and is on its way!",
+      in_transit: "Your rider is en route — track their live location on the map.",
+      delivered: "Your package has been delivered. Thank you!",
+      cancelled: "Your trip was cancelled.",
     };
     if (customer && customer.userId && msgMap[args.status]) {
       await ctx.db.insert("notifications", {
