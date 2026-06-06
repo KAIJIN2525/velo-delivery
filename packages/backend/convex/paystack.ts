@@ -137,3 +137,58 @@ export const setupRiderPayout = action({
     return { accountName };
   },
 });
+
+// ─── Rider payout transfer ────────────────────────────────────────────────────
+
+export const payRiderTransfer = action({
+  args: { riderId: v.id("riders"), tripIds: v.array(v.id("trips")) },
+  returns: v.object({ paid: v.boolean(), amount: v.number() }),
+  handler: async (ctx, { riderId, tripIds }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+    const ownerId = identity.subject as Id<"users">;
+
+    const info: {
+      total: number;
+      recipientCode: string | null;
+      riderName: string;
+      balance: number;
+    } = await ctx.runQuery(internal.payments.preparePayout, { ownerId, riderId, tripIds });
+
+    if (info.total <= 0) throw new Error("Nothing to settle for this rider");
+    if (!info.recipientCode) {
+      throw new Error(`${info.riderName} hasn't added a payout account yet.`);
+    }
+    if (info.balance < info.total) {
+      const short = info.total - info.balance;
+      throw new Error(`Insufficient wallet balance. Fund at least ₦${short.toLocaleString("en")} more.`);
+    }
+
+    const res = await fetch(`${PAYSTACK}/transfer`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "balance",
+        amount: Math.round(info.total * 100), // kobo
+        recipient: info.recipientCode,
+        reason: `Velo delivery payout (${tripIds.length})`,
+      }),
+    });
+    const data = (await res.json()) as any;
+    if (!data.status) throw new Error(data.message ?? "Transfer failed");
+    const status = data.data?.status as string | undefined;
+    if (status === "failed" || status === "abandoned" || status === "reversed") {
+      throw new Error(`Transfer ${status}. No money was sent.`);
+    }
+
+    // success / pending(otp) → record the settlement
+    await ctx.runMutation(internal.payments.finalizePayout, {
+      ownerId,
+      riderId,
+      tripIds,
+      amount: info.total,
+      transferRef: data.data?.transfer_code as string | undefined,
+    });
+    return { paid: true, amount: info.total };
+  },
+});

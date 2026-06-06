@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalQuery, internalMutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { sendPush } from "./push";
 
@@ -229,6 +229,95 @@ export const getPendingSettlements = query({
       });
     }
     return results;
+  },
+});
+
+// ─── Paystack transfer payout (used by paystack.payRiderTransfer action) ──────
+
+export const preparePayout = internalQuery({
+  args: {
+    ownerId: v.id("users"),
+    riderId: v.id("riders"),
+    tripIds: v.array(v.id("trips")),
+  },
+  returns: v.object({
+    total: v.number(),
+    recipientCode: v.union(v.string(), v.null()),
+    riderName: v.string(),
+    balance: v.number(),
+  }),
+  handler: async (ctx, { ownerId, riderId, tripIds }) => {
+    const rider = await ctx.db.get(riderId);
+    if (!rider || rider.ownerId !== ownerId) throw new Error("Rider is not in your fleet");
+    let total = 0;
+    for (const id of tripIds) {
+      const trip = await ctx.db.get(id);
+      if (trip && trip.assignedRiderId === riderId && !trip.riderPaidAt) {
+        total += trip.riderFee ?? 0;
+      }
+    }
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", rider.userId))
+      .first();
+    const w = await ctx.db
+      .query("wallets")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", ownerId))
+      .first();
+    return {
+      total,
+      recipientCode: rider.recipientCode ?? null,
+      riderName: profile?.name ?? "Rider",
+      balance: w?.balance ?? 0,
+    };
+  },
+});
+
+export const finalizePayout = internalMutation({
+  args: {
+    ownerId: v.id("users"),
+    riderId: v.id("riders"),
+    tripIds: v.array(v.id("trips")),
+    amount: v.number(),
+    transferRef: v.optional(v.string()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    for (const id of args.tripIds) {
+      const trip = await ctx.db.get(id);
+      if (trip && trip.assignedRiderId === args.riderId && !trip.riderPaidAt) {
+        await ctx.db.patch(id, { riderPaidAt: now });
+      }
+    }
+    const w = await ctx.db
+      .query("wallets")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.ownerId))
+      .first();
+    if (w) await ctx.db.patch(w._id, { balance: Math.max(0, w.balance - args.amount) });
+
+    await ctx.db.insert("payments", {
+      ownerId: args.ownerId,
+      riderId: args.riderId,
+      amount: args.amount,
+      currency: "NGN",
+      note: args.transferRef ? `Paystack ${args.transferRef}` : undefined,
+      status: "paid",
+      paidAt: now,
+    });
+
+    const rider = await ctx.db.get(args.riderId);
+    if (rider) {
+      const m = `Paid to your bank account.`;
+      await ctx.db.insert("notifications", {
+        userId: rider.userId,
+        type: "status_update",
+        message: m,
+        isRead: false,
+      });
+      await sendPush(ctx, rider.userId, "Payment Received", m);
+    }
+    return null;
   },
 });
 

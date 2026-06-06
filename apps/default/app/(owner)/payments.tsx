@@ -218,7 +218,7 @@ export default function PaymentsScreen() {
   const paymentList = useQuery(api.payments.listByOwner) ?? [];
   const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
   const wallet      = useQuery(api.wallet.getMyWallet);
-  const payRider    = useMutation(api.payments.payRider);
+  const payRiderTransfer = useAction(api.paystack.payRiderTransfer);
   const initializeFunding = useAction(api.paystack.initializeFunding);
   const verifyFunding = useAction(api.paystack.verifyFunding);
 
@@ -261,15 +261,15 @@ export default function PaymentsScreen() {
   async function settleRider(s: Settlement) {
     const ok = await confirm({
       title: `Pay ${s.riderName}?`,
-      message: `Settle ${s.deliveryCount} delivery${s.deliveryCount > 1 ? "ies" : "y"} — total ${naira(s.totalFee)}.`,
+      message: `Transfer ${naira(s.totalFee)} to their bank for ${s.deliveryCount} delivery${s.deliveryCount > 1 ? "ies" : "y"}. Funds come from your wallet.`,
       confirmText: `Pay ${naira(s.totalFee)}`,
       icon: "cash-outline",
     });
     if (!ok) return;
     setPayingId(s.riderId);
     try {
-      await payRider({ riderId: s.riderId, tripIds: s.tripIds });
-      toast.success(`Paid ${naira(s.totalFee)} to ${s.riderName}.`);
+      await payRiderTransfer({ riderId: s.riderId, tripIds: s.tripIds });
+      toast.success(`${naira(s.totalFee)} transferred to ${s.riderName}.`);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Payment failed.");
     } finally { setPayingId(null); }
@@ -277,22 +277,29 @@ export default function PaymentsScreen() {
 
   async function handlePayAll() {
     if (settlements.length === 0) { toast.info("All riders are settled — nothing pending."); return; }
+    if (balance < displayTotal) {
+      toast.error(`Fund your wallet — you need ${naira(displayTotal - balance)} more.`);
+      return;
+    }
     const ok = await confirm({
       title: "Pay All Riders?",
-      message: `Settle ${settlements.length} rider${settlements.length > 1 ? "s" : ""} for a total of ${naira(displayTotal)}.`,
+      message: `Transfer ${naira(displayTotal)} across ${settlements.length} rider${settlements.length > 1 ? "s" : ""} to their bank accounts.`,
       confirmText: `Pay ${naira(displayTotal)}`,
       icon: "cash-outline",
     });
     if (!ok) return;
     setPayingId("all");
-    try {
-      for (const s of settlements) {
-        await payRider({ riderId: s.riderId, tripIds: s.tripIds });
+    let failures = 0;
+    for (const s of settlements) {
+      try {
+        await payRiderTransfer({ riderId: s.riderId, tripIds: s.tripIds });
+      } catch {
+        failures++;
       }
-      toast.success(`Paid ${naira(displayTotal)} across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}.`);
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Some payments failed.");
-    } finally { setPayingId(null); }
+    }
+    setPayingId(null);
+    if (failures === 0) toast.success(`Paid ${naira(displayTotal)} across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}.`);
+    else toast.info(`${settlements.length - failures} paid, ${failures} skipped (no payout account or funds).`);
   }
 
   const content = (
