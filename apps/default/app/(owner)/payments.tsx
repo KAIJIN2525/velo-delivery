@@ -235,15 +235,30 @@ export default function PaymentsScreen() {
     setFunding(true);
     try {
       const { authorizationUrl, reference } = await initializeFunding({ amount: amt });
-      // Open Paystack checkout; resolves when the user closes/returns
-      await WebBrowser.openBrowserAsync(authorizationUrl);
-      const result = await verifyFunding({ reference });
-      if (result.success) {
-        toast.success(`Wallet funded with ${naira(result.amount)}.`);
+      // Open Paystack checkout. On web this is a separate tab we can't track,
+      // so we poll verify until Paystack confirms the payment.
+      WebBrowser.openBrowserAsync(authorizationUrl).catch(() => {});
+      toast.info("Complete payment in the Paystack window…");
+
+      let credited = false;
+      for (let i = 0; i < 24; i++) {
+        await new Promise((r) => setTimeout(r, 2500)); // ~60s total
+        try {
+          const result = await verifyFunding({ reference });
+          if (result.success) {
+            toast.success(`Wallet funded with ${naira(result.amount)}.`);
+            credited = true;
+            break;
+          }
+        } catch {
+          // keep polling
+        }
+      }
+      if (credited) {
         setShowFund(false);
         setFundAmount("");
       } else {
-        toast.info("Payment not completed. If you paid, it'll reflect shortly.");
+        toast.info("Payment not confirmed yet. It'll reflect once Paystack settles it.");
       }
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Could not start payment.");
@@ -507,7 +522,14 @@ export default function PaymentsScreen() {
               onPress={handleFundWallet}
               disabled={funding}
             >
-              {funding ? <ActivityIndicator color={t.bg} /> : <Text style={styles.primaryBtnText}>Continue to Paystack</Text>}
+              {funding ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <ActivityIndicator color={t.bg} />
+                  <Text style={styles.primaryBtnText}>Waiting for payment…</Text>
+                </View>
+              ) : (
+                <Text style={styles.primaryBtnText}>Continue to Paystack</Text>
+              )}
             </TouchableOpacity>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowFund(false)} disabled={funding}>
               <Text style={styles.cancelBtnText}>Cancel</Text>
