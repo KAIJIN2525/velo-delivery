@@ -220,6 +220,22 @@ export default function RiderProfile() {
         ))}
       </View>
 
+      {/* Payout account */}
+      <View style={styles.section}>
+        <TouchableOpacity style={[styles.row, styles.rowLast]} onPress={() => router.push("/(rider)/payout")}>
+          <View style={styles.rowLabelWrap}>
+            <View style={styles.rowIcon}>
+              <Ionicons name="card-outline" size={15} color={t.textSecondary} />
+            </View>
+            <Text style={styles.rowLabel}>Payout Account</Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={styles.rowValue}>{rider?.recipientCode ? "Set up" : "Not set"}</Text>
+            <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
+          </View>
+        </TouchableOpacity>
+      </View>
+
       <TouchableOpacity style={styles.signOutBtn} onPress={handleLogout}>
         <Ionicons name="log-out-outline" size={18} color={t.text} />
         <Text style={styles.signOutText}>Sign Out</Text>

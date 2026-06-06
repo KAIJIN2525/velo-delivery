@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 
 const riderWithProfile = v.object({
@@ -15,6 +15,11 @@ const riderWithProfile = v.object({
   rating: v.number(),
   totalDeliveries: v.number(),
   isActive: v.boolean(),
+  bankName: v.optional(v.string()),
+  bankCode: v.optional(v.string()),
+  accountNumber: v.optional(v.string()),
+  accountName: v.optional(v.string()),
+  recipientCode: v.optional(v.string()),
   name: v.string(),
   phone: v.string(),
   profileImageId: v.optional(v.id("_storage")),
@@ -156,6 +161,34 @@ export const deleteRider = mutation({
       .first();
     if (profile) await ctx.db.patch(profile._id, { isActive: false });
     await ctx.db.patch(args.riderId, { isActive: false, status: "offline" });
+    return null;
+  },
+});
+
+/** Save payout/bank details for a rider (called from the Paystack setup action). */
+export const setBankDetails = internalMutation({
+  args: {
+    userId: v.id("users"),
+    bankName: v.string(),
+    bankCode: v.string(),
+    accountNumber: v.string(),
+    accountName: v.string(),
+    recipientCode: v.string(),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const rider = await ctx.db
+      .query("riders")
+      .withIndex("by_userId", (q) => q.eq("userId", args.userId))
+      .first();
+    if (!rider) throw new Error("Rider not found");
+    await ctx.db.patch(rider._id, {
+      bankName: args.bankName,
+      bankCode: args.bankCode,
+      accountNumber: args.accountNumber,
+      accountName: args.accountName,
+      recipientCode: args.recipientCode,
+    });
     return null;
   },
 });

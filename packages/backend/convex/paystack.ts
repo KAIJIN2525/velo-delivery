@@ -87,3 +87,53 @@ export const resolveAccount = action({
     return { accountName: data.data.account_name as string };
   },
 });
+
+/**
+ * Resolve the account, create a Paystack transfer recipient, and save it on the rider.
+ * Called by the rider from their payout screen.
+ */
+export const setupRiderPayout = action({
+  args: { bankName: v.string(), bankCode: v.string(), accountNumber: v.string() },
+  returns: v.object({ accountName: v.string() }),
+  handler: async (ctx, { bankName, bankCode, accountNumber }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    // 1. Resolve to confirm the account name
+    const resolveRes = await fetch(
+      `${PAYSTACK}/bank/resolve?account_number=${accountNumber}&bank_code=${bankCode}`,
+      { headers: { Authorization: `Bearer ${key()}` } }
+    );
+    const resolveData = (await resolveRes.json()) as any;
+    if (!resolveData.status) throw new Error(resolveData.message ?? "Could not verify account number");
+    const accountName = resolveData.data.account_name as string;
+
+    // 2. Create a transfer recipient
+    const recRes = await fetch(`${PAYSTACK}/transferrecipient`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "nuban",
+        name: accountName,
+        account_number: accountNumber,
+        bank_code: bankCode,
+        currency: "NGN",
+      }),
+    });
+    const recData = (await recRes.json()) as any;
+    if (!recData.status) throw new Error(recData.message ?? "Could not create payout recipient");
+    const recipientCode = recData.data.recipient_code as string;
+
+    // 3. Save on the rider
+    await ctx.runMutation(internal.riders.setBankDetails, {
+      userId: identity.subject as Id<"users">,
+      bankName,
+      bankCode,
+      accountNumber,
+      accountName,
+      recipientCode,
+    });
+
+    return { accountName };
+  },
+});

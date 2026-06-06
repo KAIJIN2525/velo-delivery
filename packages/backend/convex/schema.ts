@@ -32,6 +32,12 @@ export default defineSchema({
     rating: v.number(),
     totalDeliveries: v.number(),
     isActive: v.boolean(),
+    // Payout / bank details (Paystack)
+    bankName: v.optional(v.string()),
+    bankCode: v.optional(v.string()),
+    accountNumber: v.optional(v.string()),
+    accountName: v.optional(v.string()),
+    recipientCode: v.optional(v.string()), // Paystack transfer recipient
   })
     .index("by_userId", ["userId"])
     .index("by_status", ["status"])
