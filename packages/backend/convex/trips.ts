@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
+import { sendPush } from "./push";
 
 const tripStatus = v.union(
   v.literal("pending"),
@@ -163,25 +164,29 @@ export const createTrip = mutation({
       const rider = await ctx.db.get(args.assignedRiderId);
       if (rider) {
         // Don't mark rider as busy until they accept the trip
+        const msg = `New trip dispatched to you — pick up at ${args.pickupAddress}. Accept to confirm.`;
         await ctx.db.insert("notifications", {
           userId: rider.userId,
           tripId,
           type: "dispatch",
-          message: `New trip dispatched to you — pick up at ${args.pickupAddress}. Accept to confirm.`,
+          message: msg,
           isRead: false,
         });
+        await sendPush(ctx, rider.userId, "New Dispatch 🛵", msg);
       }
     }
 
     const customer = await ctx.db.get(args.customerId);
     if (customer && customer.userId) {
+      const msg = "Your delivery has been created.";
       await ctx.db.insert("notifications", {
         userId: customer.userId,
         tripId,
         type: "status_update",
-        message: "Your delivery has been created.",
+        message: msg,
         isRead: false,
       });
+      await sendPush(ctx, customer.userId, "Order Created 📦", msg);
     }
 
     return tripId;
@@ -235,6 +240,7 @@ export const updateStatus = mutation({
         message: msgMap[args.status],
         isRead: false,
       });
+      await sendPush(ctx, customer.userId, "Delivery Update 📦", msgMap[args.status]);
     }
 
     // Notify the business owner when their rider acts on a trip
@@ -266,6 +272,7 @@ export const updateStatus = mutation({
             message: ownerMsgMap[args.status],
             isRead: false,
           });
+          await sendPush(ctx, rider.ownerId, "Fleet Update 🚚", ownerMsgMap[args.status]);
         }
       }
     }

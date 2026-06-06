@@ -1,9 +1,10 @@
-import { useQuery } from "convex/react";
+import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Authenticated, Unauthenticated, AuthLoading } from "convex/react";
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { View, ActivityIndicator, useColorScheme } from "react-native";
+import { getExpoPushToken } from "../lib/registerPushToken";
 
 function LoadingScreen() {
   const scheme = useColorScheme();
@@ -19,6 +20,7 @@ function LoadingScreen() {
 function AuthGate() {
   const profile = useQuery(api.userProfiles.getMyProfile);
   const router = useRouter();
+  const recordPushToken = useMutation(api.push.recordPushToken);
 
   useEffect(() => {
     if (profile === undefined) return;
@@ -32,6 +34,14 @@ function AuthGate() {
       router.replace("/(customer)/tracking");
     }
   }, [profile]);
+
+  // Register this device for push notifications once we have a profile
+  useEffect(() => {
+    if (!profile) return;
+    getExpoPushToken().then((token) => {
+      if (token) recordPushToken({ token }).catch(() => {});
+    });
+  }, [profile?._id]);
 
   return <LoadingScreen />;
 }
