@@ -290,7 +290,7 @@ export default function ProfileDetailScreen() {
     <View style={styles.container}>
       {/* Header with back button */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.replace("/(owner)/profile")}>
           <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>{title}</Text>

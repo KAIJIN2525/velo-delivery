@@ -583,7 +583,7 @@ export default function PaymentsScreen() {
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
           <TouchableOpacity
-            onPress={() => router.back()}
+            onPress={() => router.replace("/(owner)/profile")}
             style={{
               width: 34,
               height: 34,

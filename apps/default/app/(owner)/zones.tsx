@@ -183,7 +183,7 @@ export default function ZonesScreen() {
   const content = (
     <View style={styles.main}>
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.replace("/(owner)/profile")}>
           <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Delivery Zones</Text>
