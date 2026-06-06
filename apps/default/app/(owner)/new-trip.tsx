@@ -303,6 +303,7 @@ export default function NewTripScreen() {
   const availableRiders = useQuery(api.riders.listAvailable) ?? [];
   const activeTrips = useQuery(api.trips.listActive) ?? [];
   const allTrips = useQuery(api.trips.listAll) ?? [];
+  const zones = (useQuery(api.deliveryZones.listMine) ?? []).filter((z) => z.isActive);
   const createTrip = useMutation(api.trips.createTrip);
   const createCustomer = useMutation(api.customers.createCustomer);
   const getDirections = useAction(api.maps.getDirections);
@@ -322,12 +323,15 @@ export default function NewTripScreen() {
   const [dropoffLng, setDropoffLng] = useState(0);
   const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
   const [selectedRiderId, setSelectedRiderId] = useState<Id<"riders"> | null>(null);
+  const [selectedZoneId, setSelectedZoneId] = useState<Id<"deliveryZones"> | null>(null);
   const [loading, setLoading] = useState(false);
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [showRiderDropdown, setShowRiderDropdown] = useState(false);
+  const [showZoneDropdown, setShowZoneDropdown] = useState(false);
 
   const selectedCustomer = customers.find((c) => c._id === selectedCustomerId);
   const selectedRider = availableRiders.find((r) => r._id === selectedRiderId);
+  const selectedZone = zones.find((z) => z._id === selectedZoneId);
 
   // Fetch route preview when both coords are set
   useEffect(() => {
@@ -387,6 +391,8 @@ export default function NewTripScreen() {
         dropoffAddress: dropoffAddress.trim(),
         dropoffLat, dropoffLng,
         assignedRiderId: selectedRiderId ?? undefined,
+        deliveryZoneId: selectedZoneId ?? undefined,
+        riderFee: selectedZone?.fee,
       });
       toast.success(
         selectedRiderId
@@ -401,6 +407,7 @@ export default function NewTripScreen() {
       setDropoffAddress("");
       setDropoffLat(0); setDropoffLng(0);
       setSelectedRiderId(null);
+      setSelectedZoneId(null);
       setRoutePoints([]);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Failed to dispatch trip");
@@ -528,12 +535,51 @@ export default function NewTripScreen() {
           )}
         </View>
 
+        {/* Delivery zone (sets rider fee) */}
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>DELIVERY ZONE (RIDER FEE)</Text>
+          <TouchableOpacity
+            style={styles.riderPickerRow}
+            onPress={() => { setShowZoneDropdown(!showZoneDropdown); setShowRiderDropdown(false); setShowCustomerDropdown(false); }}
+          >
+            <Text style={selectedZone ? styles.riderPickerText : styles.riderPickerPlaceholder}>
+              {selectedZone ? `${selectedZone.name} · ₦${selectedZone.fee.toLocaleString("en")}` : "Select a zone (optional)..."}
+            </Text>
+            <Ionicons name={showZoneDropdown ? "chevron-up" : "chevron-down"} size={16} color={t.textSecondary} />
+          </TouchableOpacity>
+          {showZoneDropdown && (
+            <View style={styles.dropdown}>
+              {zones.length === 0 ? (
+                <View style={{ padding: 14 }}>
+                  <Text style={{ color: t.textSecondary, fontSize: 13 }}>
+                    No zones yet. Add them in Profile → Delivery Zones.
+                  </Text>
+                </View>
+              ) : (
+                zones.map((z) => (
+                  <TouchableOpacity
+                    key={z._id}
+                    style={styles.dropdownItem}
+                    onPress={() => { setSelectedZoneId(z._id); setShowZoneDropdown(false); }}
+                  >
+                    <Ionicons name="location-outline" size={14} color={t.textSecondary} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.dropdownItemText}>{z.name}</Text>
+                      <Text style={styles.dropdownItemSub}>Rider earns ₦{z.fee.toLocaleString("en")}</Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
+          )}
+        </View>
+
         {/* Assign rider */}
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>ASSIGN RIDER</Text>
           <TouchableOpacity
             style={styles.riderPickerRow}
-            onPress={() => { setShowRiderDropdown(!showRiderDropdown); setShowCustomerDropdown(false); }}
+            onPress={() => { setShowRiderDropdown(!showRiderDropdown); setShowCustomerDropdown(false); setShowZoneDropdown(false); }}
           >
             <Text style={selectedRider ? styles.riderPickerText : styles.riderPickerPlaceholder}>
               {selectedRider ? `${selectedRider.name} · ${selectedRider.vehicleType}` : "Select available rider..."}

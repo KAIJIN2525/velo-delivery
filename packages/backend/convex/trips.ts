@@ -141,6 +141,8 @@ export const createTrip = mutation({
     notesToRider: v.optional(v.string()),
     distanceKm: v.optional(v.number()),
     estimatedDurationMinutes: v.optional(v.number()),
+    deliveryZoneId: v.optional(v.id("deliveryZones")),
+    riderFee: v.optional(v.number()),
   },
   returns: v.id("trips"),
   handler: async (ctx, args) => {
@@ -158,6 +160,8 @@ export const createTrip = mutation({
       notesToRider: args.notesToRider,
       distanceKm: args.distanceKm,
       estimatedDurationMinutes: args.estimatedDurationMinutes,
+      deliveryZoneId: args.deliveryZoneId,
+      riderFee: args.riderFee,
     });
 
     if (args.assignedRiderId) {

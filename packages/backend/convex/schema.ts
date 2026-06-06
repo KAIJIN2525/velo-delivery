@@ -95,6 +95,10 @@ export default defineSchema({
     actualDurationMinutes: v.optional(v.number()),
     notesToRider: v.optional(v.string()),
     deliveryPhotoId: v.optional(v.id("_storage")),
+    // Pricing / payout
+    deliveryZoneId: v.optional(v.id("deliveryZones")),
+    riderFee: v.optional(v.number()),     // agreed rider pay (Naira) for this trip
+    riderPaidAt: v.optional(v.number()),  // set when the rider has been paid for this trip
   })
     .index("by_status", ["status"])
     .index("by_customerId", ["customerId"])
