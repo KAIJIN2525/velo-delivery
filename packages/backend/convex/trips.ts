@@ -240,6 +240,39 @@ export const updateStatus = mutation({
       });
     }
 
+    // Notify the business owner when their rider acts on a trip
+    if (trip.assignedRiderId) {
+      const rider = await ctx.db.get(trip.assignedRiderId);
+      if (rider && rider.ownerId) {
+        const riderProfile = await ctx.db
+          .query("userProfiles")
+          .withIndex("by_userId", (q) => q.eq("userId", rider.userId))
+          .first();
+        const riderName = riderProfile?.name ?? "Your rider";
+        const custName = customer
+          ? (customer.userId
+              ? (await ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", customer.userId!)).first())?.name ?? "customer"
+              : customer.name ?? "customer")
+          : "customer";
+        const ownerMsgMap: Record<string, string> = {
+          assigned: `${riderName} accepted the trip to ${custName}.`,
+          picked_up: `${riderName} picked up the package for ${custName}.`,
+          in_transit: `${riderName} is on the way to ${custName}.`,
+          delivered: `${riderName} delivered the package to ${custName}.`,
+          cancelled: `${riderName} declined/cancelled the trip to ${custName}.`,
+        };
+        if (ownerMsgMap[args.status]) {
+          await ctx.db.insert("notifications", {
+            userId: rider.ownerId,
+            tripId: args.tripId,
+            type: "status_update",
+            message: ownerMsgMap[args.status],
+            isRead: false,
+          });
+        }
+      }
+    }
+
     return null;
   },
 });

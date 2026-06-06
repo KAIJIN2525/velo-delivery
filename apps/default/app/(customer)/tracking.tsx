@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
 } from "react-native";
 import { useQuery, useMutation } from "convex/react";
+import { useRouter } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
@@ -139,9 +140,20 @@ function createStyles(t: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: t.bgSecondary },
     loading: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: t.bg },
-    header: { backgroundColor: "#000000", paddingHorizontal: 20, paddingTop: 52, paddingBottom: 20 },
+    header: {
+      backgroundColor: "#000000", paddingHorizontal: 20, paddingTop: 52, paddingBottom: 20,
+      flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start",
+    },
     headerTitle: { color: "#FFFFFF", fontSize: 20, fontWeight: "700" },
     headerSub: { color: "rgba(255,255,255,0.5)", fontSize: 13, marginTop: 2 },
+    bellBtn: { position: "relative", padding: 2 },
+    bellBadge: {
+      position: "absolute", top: -4, right: -4,
+      minWidth: 16, height: 16, borderRadius: 8,
+      backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center",
+      paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#000000",
+    },
+    bellBadgeText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
     content: { padding: 16, paddingBottom: 40 },
     // Empty state
     emptyCard: {
@@ -282,6 +294,7 @@ export default function CustomerTracking() {
   const notifications = useQuery(api.notifications.listMine) ?? [];
   const markAllRead = useMutation(api.notifications.markAllRead);
   const mapRef = useRef<any>(null);
+  const router = useRouter();
 
   // Re-render every minute to keep ETA countdown fresh
   const [, setTick] = useState(0);
@@ -323,10 +336,20 @@ export default function CustomerTracking() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 60 }}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Track Order</Text>
-        <Text style={styles.headerSub}>
-          {activeTrip ? "Live delivery tracking" : "No active deliveries"}
-        </Text>
+        <View>
+          <Text style={styles.headerTitle}>Track Order</Text>
+          <Text style={styles.headerSub}>
+            {activeTrip ? "Live delivery tracking" : "No active deliveries"}
+          </Text>
+        </View>
+        <TouchableOpacity style={styles.bellBtn} onPress={() => router.push("/(customer)/notifications")}>
+          <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          {unreadNotifs.length > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{unreadNotifs.length > 9 ? "9+" : unreadNotifs.length}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
 
       <View style={styles.content}>

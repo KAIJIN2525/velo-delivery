@@ -79,6 +79,7 @@ export default function OwnerLayout() {
       <Tabs.Screen name="payments" options={{ href: null }} />
       <Tabs.Screen name="profile" options={{ href: null }} />
       <Tabs.Screen name="profile-detail" options={{ href: null }} />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
     </Tabs>
   );
 }

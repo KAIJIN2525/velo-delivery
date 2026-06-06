@@ -51,8 +51,17 @@ function createStyles(t: Theme) {
     },
     topBarLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
     topBarBrand: { color: "#FFFFFF", fontSize: 16, fontWeight: "900", letterSpacing: 1 },
-    topBarRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+    topBarRight: { flexDirection: "row", alignItems: "center", gap: 14 },
     topBarName: { color: "#FFFFFF", fontSize: 14, fontWeight: "500" },
+    bellBtn: { position: "relative", padding: 2 },
+    bellBadge: {
+      position: "absolute", top: -4, right: -4,
+      minWidth: 16, height: 16, borderRadius: 8,
+      backgroundColor: "#DC2626",
+      alignItems: "center", justifyContent: "center",
+      paddingHorizontal: 4, borderWidth: 1.5, borderColor: "#000000",
+    },
+    bellBadgeText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
     topBarAvatar: {
       width: 34, height: 34, borderRadius: 17,
       backgroundColor: "rgba(255,255,255,0.15)",
@@ -211,6 +220,7 @@ export default function OwnerDashboard() {
   const allTrips   = useQuery(api.trips.listAll) ?? [];
   const profile    = useQuery(api.userProfiles.getMyProfile);
   const payments   = useQuery(api.payments.getSummaryByOwner);
+  const unreadCount = useQuery(api.notifications.unreadCount) ?? 0;
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const todayTs = today.getTime();
@@ -264,7 +274,14 @@ export default function OwnerDashboard() {
           <Text style={styles.topBarBrand}>VELO</Text>
         </View>
         <View style={styles.topBarRight}>
-          <Text style={styles.topBarName}>{profile?.name ?? "Owner"}</Text>
+          <TouchableOpacity style={styles.bellBtn} onPress={() => router.push("/(owner)/notifications")}>
+            <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+            {unreadCount > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>{unreadCount > 9 ? "9+" : unreadCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
           <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>
             <Ionicons name="person-outline" size={16} color="#FFFFFF" />
           </TouchableOpacity>

@@ -63,6 +63,7 @@ export default function RiderLayout() {
           ),
         }}
       />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
     </Tabs>
   );
 }

@@ -17,6 +17,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import { useRouter } from "expo-router";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function tripId(id: string) { return `#VLO-${id.slice(-4).toUpperCase()}`; }
@@ -76,6 +77,17 @@ function createStyles(t: Theme) {
     statusPillAvailable: { backgroundColor: "#14532D", borderColor: "#22C55E" },
     statusDot: { width: 7, height: 7, borderRadius: 4 },
     statusPillText: { color: "#FFFFFF", fontSize: 12, fontWeight: "700", letterSpacing: 0.3 },
+    headerRight: { flexDirection: "row", alignItems: "center", gap: 12 },
+    bellBtn: { position: "relative", padding: 2 },
+    bellBadge: {
+      position: "absolute", top: -4, right: -4,
+      minWidth: 16, height: 16, borderRadius: 8,
+      backgroundColor: "#DC2626",
+      alignItems: "center", justifyContent: "center",
+      paddingHorizontal: 4,
+      borderWidth: 1.5, borderColor: "#000000",
+    },
+    bellBadgeText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
 
     // Section header
     sectionHeader: {
@@ -282,25 +294,19 @@ const DARK_MAP_STYLE = [
   { featureType: "water", elementType: "geometry", stylers: [{ color: "#000000" }] },
 ];
 
-function timeAgo(ts: number) {
-  const mins = Math.floor((Date.now() - ts) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  return `${Math.floor(mins / 60)}h ago`;
-}
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
 export default function RiderHome() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const toast = useToast();
+  const router = useRouter();
 
   const rider       = useQuery(api.riders.getMyRider);
   const activeTrip  = useQuery(api.trips.getMyActiveRiderTrip);
   const allTrips    = useQuery(api.trips.listMyRiderTrips) ?? [];
   const earnings    = useQuery(api.payments.getEarningsByRider);
   const notifications = useQuery(api.notifications.listMine) ?? [];
-  const markRead    = useMutation(api.notifications.markAllRead);
 
   const updateStatus    = useMutation(api.trips.updateStatus);
   const updateLocation  = useMutation(api.riders.updateLocation);
@@ -424,16 +430,30 @@ export default function RiderHome() {
           <Ionicons name="bus-outline" size={20} color="#FFFFFF" />
           <Text style={styles.greeting}>Hello {firstName}</Text>
         </View>
-        <TouchableOpacity
-          style={[styles.statusPill, isAvailable && styles.statusPillAvailable]}
-          onPress={() => setRiderStatus({ status: isAvailable ? "offline" : "available" })}
-        >
-          <View style={[styles.statusDot, { backgroundColor: isAvailable ? "#22C55E" : "#9CA3AF" }]} />
-          <Text style={styles.statusPillText}>
-            {rider?.status === "available" ? "AVAILABLE" : rider?.status === "busy" ? "ON TRIP" : "OFFLINE"}
-          </Text>
-          <Ionicons name="chevron-down" size={12} color="#FFFFFF" />
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+          {/* Notification bell */}
+          <TouchableOpacity style={styles.bellBtn} onPress={() => router.push("/(rider)/notifications")}>
+            <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+            {unreadNotifs.length > 0 && (
+              <View style={styles.bellBadge}>
+                <Text style={styles.bellBadgeText}>
+                  {unreadNotifs.length > 9 ? "9+" : unreadNotifs.length}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+          {/* Availability toggle */}
+          <TouchableOpacity
+            style={[styles.statusPill, isAvailable && styles.statusPillAvailable]}
+            onPress={() => setRiderStatus({ status: isAvailable ? "offline" : "available" })}
+          >
+            <View style={[styles.statusDot, { backgroundColor: isAvailable ? "#22C55E" : "#9CA3AF" }]} />
+            <Text style={styles.statusPillText}>
+              {rider?.status === "available" ? "AVAILABLE" : rider?.status === "busy" ? "ON TRIP" : "OFFLINE"}
+            </Text>
+            <Ionicons name="chevron-down" size={12} color="#FFFFFF" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* ── Section header ── */}
@@ -623,26 +643,6 @@ export default function RiderHome() {
         </View>
       </View>
 
-      {/* ── Notifications ── */}
-      {unreadNotifs.length > 0 && (
-        <View style={styles.notifPanel}>
-          <View style={styles.notifHeader}>
-            <Text style={styles.notifTitle}>Notifications ({unreadNotifs.length})</Text>
-            <TouchableOpacity onPress={() => markRead({})}>
-              <Text style={styles.notifClear}>Mark all read</Text>
-            </TouchableOpacity>
-          </View>
-          {unreadNotifs.slice(0, 4).map((n) => (
-            <View key={n._id} style={styles.notifItem}>
-              <View style={styles.notifDot} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.notifMsg}>{n.message}</Text>
-                <Text style={styles.notifTime}>{timeAgo(n._creationTime)}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      )}
     </ScrollView>
   );
 }
