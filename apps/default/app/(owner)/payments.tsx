@@ -443,6 +443,7 @@ export default function PaymentsScreen() {
   const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
   const wallet = useQuery(api.wallet.getMyWallet);
   const payRiderTransfer = useAction(api.paystack.payRiderTransfer);
+  const payRider = useMutation(api.payments.payRider);
   const initializeFunding = useAction(api.paystack.initializeFunding);
   const verifyFunding = useAction(api.paystack.verifyFunding);
   const reconcileFundings = useAction(api.paystack.reconcileFundings);
@@ -533,7 +534,27 @@ export default function PaymentsScreen() {
       await payRiderTransfer({ riderId: s.riderId, tripIds: s.tripIds });
       toast.success(`${naira(s.totalFee)} transferred to ${s.riderName}.`);
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Payment failed.");
+      const msg = e instanceof Error ? e.message : "Payment failed.";
+      // Paystack starter accounts can't send transfers — offer manual settlement
+      if (/third party|starter|transfer|not allowed/i.test(msg)) {
+        const manual = await confirm({
+          title: "Record as manual payment?",
+          message:
+            "Automatic transfers aren't enabled on your Paystack tier yet. Mark this as paid (e.g. you paid cash or via your bank app) to keep your records accurate?",
+          confirmText: "Mark as paid",
+          icon: "cash-outline",
+        });
+        if (manual) {
+          try {
+            await payRider({ riderId: s.riderId, tripIds: s.tripIds, note: "Manual settlement" });
+            toast.success(`Marked ${naira(s.totalFee)} as paid to ${s.riderName}.`);
+          } catch (e2: unknown) {
+            toast.error(e2 instanceof Error ? e2.message : "Failed to record payment.");
+          }
+        }
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setPayingId(null);
     }
