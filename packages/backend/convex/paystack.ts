@@ -11,6 +11,11 @@ function key(): string {
 
 const PAYSTACK = "https://api.paystack.co";
 
+// Convex Auth's identity.subject is "userId|sessionId" — take just the user id.
+function userIdFromSubject(subject: string): Id<"users"> {
+  return subject.split("|")[0] as Id<"users">;
+}
+
 // ─── Wallet funding ───────────────────────────────────────────────────────────
 
 export const initializeFunding = action({
@@ -21,7 +26,13 @@ export const initializeFunding = action({
     if (!identity) throw new Error("Not authenticated");
     if (amount < 100) throw new Error("Minimum funding is ₦100");
 
-    const email = identity.email ?? `owner-${identity.subject}@velo.app`;
+    const ownerId = userIdFromSubject(identity.subject);
+    const dbEmail: string | null = await ctx.runQuery(internal.wallet.getUserEmail, { userId: ownerId });
+    const email =
+      (typeof identity.email === "string" && identity.email.includes("@") ? identity.email : null) ??
+      dbEmail ??
+      `velo-${ownerId}@velo.app`;
+
     const res = await fetch(`${PAYSTACK}/transaction/initialize`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
@@ -32,7 +43,7 @@ export const initializeFunding = action({
 
     const reference = data.data.reference as string;
     await ctx.runMutation(internal.wallet.recordFundingPending, {
-      ownerId: identity.subject as Id<"users">,
+      ownerId,
       reference,
       amount: Math.round(amount),
     });
@@ -126,7 +137,7 @@ export const setupRiderPayout = action({
 
     // 3. Save on the rider
     await ctx.runMutation(internal.riders.setBankDetails, {
-      userId: identity.subject as Id<"users">,
+      userId: userIdFromSubject(identity.subject),
       bankName,
       bankCode,
       accountNumber,
@@ -146,7 +157,7 @@ export const payRiderTransfer = action({
   handler: async (ctx, { riderId, tripIds }) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
-    const ownerId = identity.subject as Id<"users">;
+    const ownerId = userIdFromSubject(identity.subject);
 
     const info: {
       total: number;

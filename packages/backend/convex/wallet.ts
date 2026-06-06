@@ -1,6 +1,16 @@
 import { v } from "convex/values";
-import { query, internalMutation } from "./_generated/server";
+import { query, internalMutation, internalQuery } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+
+/** Look up a user's email (for Paystack). */
+export const getUserEmail = internalQuery({
+  args: { userId: v.id("users") },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { userId }) => {
+    const user = await ctx.db.get(userId);
+    return (user as any)?.email ?? null;
+  },
+});
 
 export const getMyWallet = query({
   args: {},
