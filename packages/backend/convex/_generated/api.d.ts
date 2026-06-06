@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as customers from "../customers.js";
+import type * as deliveryZones from "../deliveryZones.js";
 import type * as env from "../env.js";
 import type * as fleet from "../fleet.js";
 import type * as functions from "../functions.js";
@@ -34,6 +35,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   customers: typeof customers;
+  deliveryZones: typeof deliveryZones;
   env: typeof env;
   fleet: typeof fleet;
   functions: typeof functions;

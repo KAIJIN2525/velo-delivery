@@ -217,6 +217,7 @@ export default function OwnerProfile() {
   const menuItems = [
     { key: "personal",  label: "Personal Details",         icon: "person-outline" as const,        highlight: false },
     { key: "business",  label: "Business Settings",        icon: "settings-outline" as const,      highlight: false },
+    { key: "zones",     label: "Delivery Zones & Pricing", icon: "map-outline" as const,           highlight: false },
     { key: "payments",  label: "Payment & Settlements",    icon: "cash-outline" as const,          highlight: true,  badge: "Next Step" },
     { key: "security",  label: "Security",                 icon: "shield-outline" as const,        highlight: false },
     { key: "support",   label: "Support",                  icon: "help-circle-outline" as const,   highlight: false },
@@ -224,6 +225,7 @@ export default function OwnerProfile() {
 
   function handleMenuPress(key: string) {
     if (key === "payments") { router.push("/(owner)/payments"); return; }
+    if (key === "zones") { router.push("/(owner)/zones"); return; }
     router.push(`/(owner)/profile-detail?type=${key}`);
   }
 

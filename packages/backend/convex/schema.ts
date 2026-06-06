@@ -114,6 +114,13 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_userId_and_isRead", ["userId", "isRead"]),
 
+  deliveryZones: defineTable({
+    ownerId: v.id("users"),
+    name: v.string(),
+    fee: v.number(), // rider pay for a delivery in this zone, in Naira
+    isActive: v.boolean(),
+  }).index("by_ownerId", ["ownerId"]),
+
   payments: defineTable({
     ownerId: v.id("users"),
     riderId: v.id("riders"),
