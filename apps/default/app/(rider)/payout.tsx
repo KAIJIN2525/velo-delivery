@@ -109,7 +109,21 @@ export default function PayoutScreen() {
   const [saving, setSaving] = useState(false);
 
   // Load bank list once
-  useEffect(() => { listBanks({}).then(setBanks).catch(() => {}); }, []);
+  useEffect(() => {
+    listBanks({})
+      .then((list) => {
+        // Paystack returns duplicate codes/names — keep one entry per name+code
+        const seen = new Set<string>();
+        const unique = list.filter((b) => {
+          const k = `${b.name}|${b.code}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+        setBanks(unique);
+      })
+      .catch(() => {});
+  }, []);
 
   // Auto-resolve once we have a 10-digit account number + a bank
   useEffect(() => {
@@ -245,7 +259,7 @@ export default function PayoutScreen() {
             ) : (
               <FlatList
                 data={filteredBanks}
-                keyExtractor={(b) => b.code}
+                keyExtractor={(b, i) => `${b.code}-${i}`}
                 keyboardShouldPersistTaps="handled"
                 renderItem={({ item }) => (
                   <TouchableOpacity
