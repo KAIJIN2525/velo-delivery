@@ -111,10 +111,10 @@ export default function PayoutScreen() {
   // Load bank list once
   useEffect(() => {
     listBanks({})
-      .then((list) => {
+      .then((list: Bank[]) => {
         // Paystack returns duplicate codes/names — keep one entry per name+code
         const seen = new Set<string>();
-        const unique = list.filter((b) => {
+        const unique = list.filter((b: Bank) => {
           const k = `${b.name}|${b.code}`;
           if (seen.has(k)) return false;
           seen.add(k);
