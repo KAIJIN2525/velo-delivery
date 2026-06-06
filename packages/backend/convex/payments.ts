@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
+import { sendPush } from "./push";
 
 const paymentWithRider = v.object({
   _id: v.id("payments"),
@@ -179,5 +180,107 @@ export const getEarningsByRider = query({
       if (p._creationTime >= monthStart.getTime()) thisMonthEarned += p.amount;
     }
     return { totalEarned, currency, paymentCount: payments.length, thisMonthEarned };
+  },
+});
+
+// ─── Settlements (pay riders for delivered, unpaid trips using agreed zone fees) ──
+
+export const getPendingSettlements = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      riderId: v.id("riders"),
+      riderName: v.string(),
+      vehicleType: v.string(),
+      deliveryCount: v.number(),
+      totalFee: v.number(),
+      tripIds: v.array(v.id("trips")),
+    })
+  ),
+  handler: async (ctx) => {
+    const ownerId = await getAuthUserId(ctx);
+    if (!ownerId) return [];
+    const riders = await ctx.db
+      .query("riders")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", ownerId))
+      .collect();
+
+    const results = [];
+    for (const rider of riders) {
+      const trips = await ctx.db
+        .query("trips")
+        .withIndex("by_assignedRiderId", (q) => q.eq("assignedRiderId", rider._id))
+        .collect();
+      const unpaid = trips.filter(
+        (t) => t.status === "delivered" && (t.riderFee ?? 0) > 0 && !t.riderPaidAt
+      );
+      if (unpaid.length === 0) continue;
+      const profile = await ctx.db
+        .query("userProfiles")
+        .withIndex("by_userId", (q) => q.eq("userId", rider.userId))
+        .first();
+      results.push({
+        riderId: rider._id,
+        riderName: profile?.name ?? "Rider",
+        vehicleType: rider.vehicleType,
+        deliveryCount: unpaid.length,
+        totalFee: unpaid.reduce((s, t) => s + (t.riderFee ?? 0), 0),
+        tripIds: unpaid.map((t) => t._id),
+      });
+    }
+    return results;
+  },
+});
+
+/**
+ * Settle a rider's delivered trips: mark them paid, record a payment.
+ * Pass the specific tripIds to settle (one for per-ride, many for a daily run).
+ * In Part 3 a Paystack transfer wraps this.
+ */
+export const payRider = mutation({
+  args: {
+    riderId: v.id("riders"),
+    tripIds: v.array(v.id("trips")),
+    note: v.optional(v.string()),
+  },
+  returns: v.id("payments"),
+  handler: async (ctx, args) => {
+    const ownerId = await getAuthUserId(ctx);
+    if (!ownerId) throw new Error("Not authenticated");
+    const rider = await ctx.db.get(args.riderId);
+    if (!rider || rider.ownerId !== ownerId) throw new Error("Rider is not in your fleet");
+
+    const now = Date.now();
+    let total = 0;
+    for (const tripId of args.tripIds) {
+      const trip = await ctx.db.get(tripId);
+      if (!trip || trip.assignedRiderId !== args.riderId) continue;
+      if (trip.riderPaidAt) continue; // already settled
+      total += trip.riderFee ?? 0;
+      await ctx.db.patch(tripId, { riderPaidAt: now });
+    }
+    if (total <= 0) throw new Error("Nothing to settle for this rider");
+
+    const paymentId = await ctx.db.insert("payments", {
+      ownerId,
+      riderId: args.riderId,
+      amount: total,
+      currency: "NGN",
+      note: args.note,
+      status: "paid",
+      paidAt: now,
+    });
+
+    // Notify the rider
+    const msg = `You've been paid ₦${total.toLocaleString("en")} for ${args.tripIds.length} delivery${args.tripIds.length > 1 ? "s" : ""}.`;
+    await ctx.db.insert("notifications", {
+      userId: rider.userId,
+      type: "status_update",
+      message: msg,
+      isRead: false,
+    });
+    await sendPush(ctx, rider.userId, "Payment Received 💰", msg);
+
+    return paymentId;
   },
 });

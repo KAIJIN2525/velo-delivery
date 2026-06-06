@@ -5,38 +5,32 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Modal,
-  TextInput,
-  Alert,
   useWindowDimensions,
   ActivityIndicator,
 } from "react-native";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
 
-const RATE_PER_DELIVERY = 15; // estimated $ per delivery for display
-const CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES"];
 const NAIRA = "₦";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A", "#2A2A1A"];
 function avatarColor(name: string) { return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]; }
 function initials(name: string) { return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2); }
-function riderId(id: string) { return `#RID-${id.slice(-4).toUpperCase()}`; }
+function riderShortId(id: string) { return `#RID-${id.slice(-4).toUpperCase()}`; }
 function batchId(id: string) { return `#SET-${id.slice(-6).toUpperCase()}`; }
 function nextFriday() {
   const d = new Date();
   d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
   return d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
 }
-function fmt(amount: number, currency = "USD") {
-  return `${currency} ${amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+function naira(n: number) { return `${NAIRA}${n.toLocaleString("en")}`; }
 
 function createStyles(t: Theme) {
   const isLight = t.bg === "#FFFFFF";
@@ -192,60 +186,57 @@ export default function PaymentsScreen() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const router = useRouter();
+  const toast = useToast();
+  const confirm = useConfirm();
 
   const riders      = useQuery(api.riders.listAll) ?? [];
   const paymentList = useQuery(api.payments.listByOwner) ?? [];
-  const summary     = useQuery(api.payments.getSummaryByOwner);
-  const createPayment = useMutation(api.payments.create);
+  const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
+  const payRider    = useMutation(api.payments.payRider);
 
-  const [payTarget, setPayTarget] = useState<{ id: Id<"riders">; name: string; amount: number } | null>(null);
-  const [currency, setCurrency] = useState("NGN");
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
-  const [paying, setPaying] = useState(false);
+  const [payingId, setPayingId] = useState<string | null>(null);
 
-  // Riders who need settlement (active, have deliveries)
-  const pendingRiders = riders.filter((r) => r.isActive && r.totalDeliveries > 0);
-
-  // Total pending estimate
-  const totalPendingEst = pendingRiders.reduce((s, r) => s + r.totalDeliveries * RATE_PER_DELIVERY, 0) - (summary?.totalPaid ?? 0);
-  const displayTotal = Math.max(totalPendingEst, 0);
-
-  // Active rider ratio for progress bar
+  const displayTotal = settlements.reduce((s, x) => s + x.totalFee, 0);
   const activeRiders = riders.filter((r) => r.isActive && r.status !== "offline");
   const activeRatio = riders.length > 0 ? activeRiders.length / riders.length : 0;
 
-  function openPay(rider: (typeof riders)[0]) {
-    const est = (rider.totalDeliveries * RATE_PER_DELIVERY).toFixed(2);
-    setPayTarget({ id: rider._id, name: rider.name, amount: parseFloat(est) });
-    setAmount(est);
-    setNote("");
-  }
+  type Settlement = (typeof settlements)[number];
 
-  async function handlePay() {
-    if (!payTarget) return;
-    const amt = parseFloat(amount);
-    if (!amount || isNaN(amt) || amt <= 0) { Alert.alert("Error", "Enter a valid amount"); return; }
-    setPaying(true);
+  async function settleRider(s: Settlement) {
+    const ok = await confirm({
+      title: `Pay ${s.riderName}?`,
+      message: `Settle ${s.deliveryCount} delivery${s.deliveryCount > 1 ? "ies" : "y"} — total ${naira(s.totalFee)}.`,
+      confirmText: `Pay ${naira(s.totalFee)}`,
+      icon: "cash-outline",
+    });
+    if (!ok) return;
+    setPayingId(s.riderId);
     try {
-      await createPayment({ riderId: payTarget.id, amount: amt, currency, note: note.trim() || undefined });
-      Alert.alert("Payment Recorded", `${currency} ${amt.toFixed(2)} sent to ${payTarget.name}`);
-      setPayTarget(null); setAmount(""); setNote("");
+      await payRider({ riderId: s.riderId, tripIds: s.tripIds });
+      toast.success(`Paid ${naira(s.totalFee)} to ${s.riderName}.`);
     } catch (e: unknown) {
-      Alert.alert("Error", e instanceof Error ? e.message : "Failed to record payment");
-    } finally { setPaying(false); }
+      toast.error(e instanceof Error ? e.message : "Payment failed.");
+    } finally { setPayingId(null); }
   }
 
-  function handlePayAll() {
-    if (pendingRiders.length === 0) { Alert.alert("No pending settlements", "All riders are up to date."); return; }
-    Alert.alert(
-      "Pay All Riders",
-      `This will open individual payment dialogs for ${pendingRiders.length} riders. Continue?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Continue", onPress: () => { if (pendingRiders[0]) openPay(pendingRiders[0]); } },
-      ]
-    );
+  async function handlePayAll() {
+    if (settlements.length === 0) { toast.info("All riders are settled — nothing pending."); return; }
+    const ok = await confirm({
+      title: "Pay All Riders?",
+      message: `Settle ${settlements.length} rider${settlements.length > 1 ? "s" : ""} for a total of ${naira(displayTotal)}.`,
+      confirmText: `Pay ${naira(displayTotal)}`,
+      icon: "cash-outline",
+    });
+    if (!ok) return;
+    setPayingId("all");
+    try {
+      for (const s of settlements) {
+        await payRider({ riderId: s.riderId, tripIds: s.tripIds });
+      }
+      toast.success(`Paid ${naira(displayTotal)} across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}.`);
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Some payments failed.");
+    } finally { setPayingId(null); }
   }
 
   const content = (
@@ -271,16 +262,26 @@ export default function PaymentsScreen() {
         <View style={styles.heroCard}>
           <Text style={styles.heroLabel}>TOTAL PENDING PAYOUTS</Text>
           <View style={styles.heroAmountRow}>
-            <Text style={styles.heroAmount}>{NAIRA}{displayTotal.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+            <Text style={styles.heroAmount}>{NAIRA}{displayTotal.toLocaleString("en")}</Text>
             <Text style={styles.heroCurrency}>NGN</Text>
           </View>
-          <TouchableOpacity style={styles.heroPayBtn} onPress={handlePayAll}>
-            <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
-            <Text style={styles.heroPayBtnText}>Pay All Riders</Text>
+          <TouchableOpacity
+            style={[styles.heroPayBtn, payingId === "all" && { opacity: 0.6 }]}
+            onPress={handlePayAll}
+            disabled={payingId === "all"}
+          >
+            {payingId === "all" ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons name="cash-outline" size={18} color="#FFFFFF" />
+                <Text style={styles.heroPayBtnText}>Pay All Riders</Text>
+              </>
+            )}
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.heroExportBtn}
-            onPress={() => Alert.alert("Export Report", "Report export coming soon.")}
+            onPress={() => toast.info("Report export coming soon.")}
           >
             <Ionicons name="download-outline" size={16} color={t.text} />
             <Text style={styles.heroExportBtnText}>Export Report</Text>
@@ -312,33 +313,40 @@ export default function PaymentsScreen() {
           </View>
         </View>
 
-        {pendingRiders.length === 0 ? (
-          <Text style={styles.emptyText}>All riders are up to date</Text>
+        {settlements.length === 0 ? (
+          <Text style={styles.emptyText}>All riders are settled — nothing pending</Text>
         ) : (
-          pendingRiders.map((rider) => {
-            const grossEst = rider.totalDeliveries * RATE_PER_DELIVERY;
-            return (
-              <View key={rider._id} style={styles.settlementCard}>
-                <View style={[styles.settleAvatar, { backgroundColor: avatarColor(rider.name) }]}>
-                  <Text style={styles.settleAvatarText}>{initials(rider.name)}</Text>
-                </View>
-                <View style={styles.settleInfo}>
-                  <Text style={styles.settleName}>{rider.name}</Text>
-                  <Text style={styles.settleId}>ID: {riderId(rider._id)}</Text>
-                  <Text style={styles.settleDeliveries}>• {rider.totalDeliveries} Deliveries</Text>
-                </View>
-                <View style={styles.settleRight}>
-                  <View>
-                    <Text style={styles.settleAmount}>{NAIRA}{grossEst.toFixed(2)}</Text>
-                    <Text style={styles.settleAmountLabel}>GROSS EARNING</Text>
-                  </View>
-                  <TouchableOpacity style={styles.settlePayBtn} onPress={() => openPay(rider)}>
-                    <Text style={styles.settlePayBtnText}>Pay</Text>
-                  </TouchableOpacity>
-                </View>
+          settlements.map((s) => (
+            <View key={s.riderId} style={styles.settlementCard}>
+              <View style={[styles.settleAvatar, { backgroundColor: avatarColor(s.riderName) }]}>
+                <Text style={styles.settleAvatarText}>{initials(s.riderName)}</Text>
               </View>
-            );
-          })
+              <View style={styles.settleInfo}>
+                <Text style={styles.settleName}>{s.riderName}</Text>
+                <Text style={styles.settleId}>ID: {riderShortId(s.riderId)}</Text>
+                <Text style={styles.settleDeliveries}>
+                  • {s.deliveryCount} {s.deliveryCount > 1 ? "deliveries" : "delivery"} pending
+                </Text>
+              </View>
+              <View style={styles.settleRight}>
+                <View>
+                  <Text style={styles.settleAmount}>{naira(s.totalFee)}</Text>
+                  <Text style={styles.settleAmountLabel}>AGREED FEE</Text>
+                </View>
+                <TouchableOpacity
+                  style={[styles.settlePayBtn, payingId === s.riderId && { opacity: 0.6 }]}
+                  onPress={() => settleRider(s)}
+                  disabled={payingId === s.riderId}
+                >
+                  {payingId === s.riderId ? (
+                    <ActivityIndicator color="#FFFFFF" size="small" />
+                  ) : (
+                    <Text style={styles.settlePayBtnText}>Pay</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+          ))
         )}
 
         {/* ── Settlement History ── */}
@@ -392,67 +400,6 @@ export default function PaymentsScreen() {
           )}
         </View>
       </ScrollView>
-
-      {/* ── Pay modal ── */}
-      <Modal visible={!!payTarget} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>Pay Rider</Text>
-            <Text style={styles.modalRiderName}>{payTarget?.name}</Text>
-
-            <Text style={styles.fieldLabel}>CURRENCY</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
-              <View style={styles.currencyRow}>
-                {CURRENCIES.map((c) => (
-                  <TouchableOpacity
-                    key={c}
-                    style={[styles.currencyBtn, currency === c && styles.currencyBtnActive]}
-                    onPress={() => setCurrency(c)}
-                  >
-                    <Text style={[styles.currencyText, currency === c && styles.currencyTextActive]}>{c}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-
-            <Text style={styles.fieldLabel}>AMOUNT</Text>
-            <TextInput
-              style={styles.amountInput}
-              placeholder="0.00"
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="decimal-pad"
-              placeholderTextColor={t.placeholder}
-              autoFocus
-            />
-
-            <Text style={styles.fieldLabel}>NOTE (OPTIONAL)</Text>
-            <TextInput
-              style={styles.noteInput}
-              placeholder="Weekly earnings, bonus..."
-              value={note}
-              onChangeText={setNote}
-              placeholderTextColor={t.placeholder}
-            />
-
-            <TouchableOpacity
-              style={[styles.primaryBtn, paying && { opacity: 0.5 }]}
-              onPress={handlePay}
-              disabled={paying}
-            >
-              {paying ? (
-                <ActivityIndicator color={t.bg} />
-              ) : (
-                <Text style={styles.primaryBtnText}>Record Payment</Text>
-              )}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setPayTarget(null)}>
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 
