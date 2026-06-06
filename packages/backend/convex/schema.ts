@@ -118,6 +118,20 @@ export default defineSchema({
     .index("by_userId", ["userId"])
     .index("by_userId_and_isRead", ["userId", "isRead"]),
 
+  wallets: defineTable({
+    ownerId: v.id("users"),
+    balance: v.number(), // Naira
+  }).index("by_ownerId", ["ownerId"]),
+
+  walletFundings: defineTable({
+    ownerId: v.id("users"),
+    reference: v.string(),
+    amount: v.number(), // Naira
+    status: v.union(v.literal("pending"), v.literal("success"), v.literal("failed")),
+  })
+    .index("by_reference", ["reference"])
+    .index("by_ownerId", ["ownerId"]),
+
   deliveryZones: defineTable({
     ownerId: v.id("users"),
     name: v.string(),

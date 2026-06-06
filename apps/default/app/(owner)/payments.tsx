@@ -5,10 +5,13 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TextInput,
+  Modal,
   useWindowDimensions,
   ActivityIndicator,
 } from "react-native";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation, useAction } from "convex/react";
+import * as WebBrowser from "expo-web-browser";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -52,6 +55,28 @@ function createStyles(t: Theme) {
       backgroundColor: "rgba(255,255,255,0.15)",
       alignItems: "center", justifyContent: "center",
     },
+
+    // Wallet card
+    walletCard: {
+      flexDirection: "row", alignItems: "center",
+      marginHorizontal: 16, marginTop: 16,
+      backgroundColor: "#111111", borderRadius: 16, padding: 18,
+    },
+    walletLabel: { fontSize: 11, fontWeight: "700", color: "rgba(255,255,255,0.5)", letterSpacing: 0.8, marginBottom: 6 },
+    walletBalance: { fontSize: 26, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
+    fundBtn: {
+      flexDirection: "row", alignItems: "center", gap: 6,
+      backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12,
+      paddingHorizontal: 16, paddingVertical: 12,
+    },
+    fundBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
+    modalSub: { fontSize: 14, color: t.textSecondary, lineHeight: 20, marginBottom: 20 },
+    quickRow: { flexDirection: "row", gap: 8, marginBottom: 20, flexWrap: "wrap" },
+    quickBtn: {
+      borderRadius: 100, paddingHorizontal: 14, paddingVertical: 8,
+      borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary,
+    },
+    quickBtnText: { fontSize: 13, fontWeight: "600", color: t.text },
 
     // Hero card
     heroCard: {
@@ -192,9 +217,40 @@ export default function PaymentsScreen() {
   const riders      = useQuery(api.riders.listAll) ?? [];
   const paymentList = useQuery(api.payments.listByOwner) ?? [];
   const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
+  const wallet      = useQuery(api.wallet.getMyWallet);
   const payRider    = useMutation(api.payments.payRider);
+  const initializeFunding = useAction(api.paystack.initializeFunding);
+  const verifyFunding = useAction(api.paystack.verifyFunding);
 
   const [payingId, setPayingId] = useState<string | null>(null);
+  const [showFund, setShowFund] = useState(false);
+  const [fundAmount, setFundAmount] = useState("");
+  const [funding, setFunding] = useState(false);
+
+  const balance = wallet?.balance ?? 0;
+
+  async function handleFundWallet() {
+    const amt = parseFloat(fundAmount);
+    if (!fundAmount || isNaN(amt) || amt < 100) { toast.error("Enter at least ₦100."); return; }
+    setFunding(true);
+    try {
+      const { authorizationUrl, reference } = await initializeFunding({ amount: amt });
+      // Open Paystack checkout; resolves when the user closes/returns
+      await WebBrowser.openBrowserAsync(authorizationUrl);
+      const result = await verifyFunding({ reference });
+      if (result.success) {
+        toast.success(`Wallet funded with ${naira(result.amount)}.`);
+        setShowFund(false);
+        setFundAmount("");
+      } else {
+        toast.info("Payment not completed. If you paid, it'll reflect shortly.");
+      }
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : "Could not start payment.");
+    } finally {
+      setFunding(false);
+    }
+  }
 
   const displayTotal = settlements.reduce((s, x) => s + x.totalFee, 0);
   const activeRiders = riders.filter((r) => r.isActive && r.status !== "offline");
@@ -258,6 +314,18 @@ export default function PaymentsScreen() {
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        {/* ── Wallet balance ── */}
+        <View style={styles.walletCard}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.walletLabel}>WALLET BALANCE</Text>
+            <Text style={styles.walletBalance}>{NAIRA}{balance.toLocaleString("en")}</Text>
+          </View>
+          <TouchableOpacity style={styles.fundBtn} onPress={() => setShowFund(true)}>
+            <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+            <Text style={styles.fundBtnText}>Fund</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* ── Hero card ── */}
         <View style={styles.heroCard}>
           <Text style={styles.heroLabel}>TOTAL PENDING PAYOUTS</Text>
@@ -400,6 +468,46 @@ export default function PaymentsScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* ── Fund wallet modal ── */}
+      <Modal visible={showFund} transparent animationType="slide">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHandle} />
+            <Text style={styles.modalTitle}>Fund Wallet</Text>
+            <Text style={styles.modalSub}>
+              Add money to your wallet via Paystack (card, bank transfer or USSD). Rider payouts are drawn from this balance.
+            </Text>
+            <Text style={styles.fieldLabel}>AMOUNT (₦)</Text>
+            <TextInput
+              style={styles.amountInput}
+              placeholder="0"
+              placeholderTextColor={t.placeholder}
+              value={fundAmount}
+              onChangeText={setFundAmount}
+              keyboardType="number-pad"
+              autoFocus
+            />
+            <View style={styles.quickRow}>
+              {[5000, 10000, 25000, 50000].map((q) => (
+                <TouchableOpacity key={q} style={styles.quickBtn} onPress={() => setFundAmount(String(q))}>
+                  <Text style={styles.quickBtnText}>₦{q.toLocaleString("en")}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <TouchableOpacity
+              style={[styles.primaryBtn, funding && { opacity: 0.5 }]}
+              onPress={handleFundWallet}
+              disabled={funding}
+            >
+              {funding ? <ActivityIndicator color={t.bg} /> : <Text style={styles.primaryBtnText}>Continue to Paystack</Text>}
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowFund(false)} disabled={funding}>
+              <Text style={styles.cancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 

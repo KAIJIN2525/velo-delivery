@@ -19,12 +19,14 @@ import type * as maps from "../maps.js";
 import type * as migrations from "../migrations.js";
 import type * as notifications from "../notifications.js";
 import type * as payments from "../payments.js";
+import type * as paystack from "../paystack.js";
 import type * as push from "../push.js";
 import type * as rateLimit from "../rateLimit.js";
 import type * as riders from "../riders.js";
 import type * as storage from "../storage.js";
 import type * as trips from "../trips.js";
 import type * as userProfiles from "../userProfiles.js";
+import type * as wallet from "../wallet.js";
 
 import type {
   ApiFromModules,
@@ -44,12 +46,14 @@ declare const fullApi: ApiFromModules<{
   migrations: typeof migrations;
   notifications: typeof notifications;
   payments: typeof payments;
+  paystack: typeof paystack;
   push: typeof push;
   rateLimit: typeof rateLimit;
   riders: typeof riders;
   storage: typeof storage;
   trips: typeof trips;
   userProfiles: typeof userProfiles;
+  wallet: typeof wallet;
 }>;
 
 /**
