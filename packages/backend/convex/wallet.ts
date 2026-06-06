@@ -12,6 +12,19 @@ export const getUserEmail = internalQuery({
   },
 });
 
+/** References of an owner's not-yet-credited funding attempts. */
+export const listPendingFundings = internalQuery({
+  args: { ownerId: v.id("users") },
+  returns: v.array(v.string()),
+  handler: async (ctx, { ownerId }) => {
+    const rows = await ctx.db
+      .query("walletFundings")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", ownerId))
+      .collect();
+    return rows.filter((r) => r.status === "pending").map((r) => r.reference);
+  },
+});
+
 export const getMyWallet = query({
   args: {},
   returns: v.object({ balance: v.number() }),

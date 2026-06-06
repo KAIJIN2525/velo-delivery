@@ -51,6 +51,35 @@ export const initializeFunding = action({
   },
 });
 
+/** Re-verify any pending funding attempts and credit successful ones. */
+export const reconcileFundings = action({
+  args: {},
+  returns: v.object({ credited: v.number(), amount: v.number() }),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return { credited: 0, amount: 0 };
+    const ownerId = userIdFromSubject(identity.subject);
+    const refs: string[] = await ctx.runQuery(internal.wallet.listPendingFundings, { ownerId });
+
+    let credited = 0;
+    let amount = 0;
+    for (const reference of refs) {
+      const res = await fetch(`${PAYSTACK}/transaction/verify/${reference}`, {
+        headers: { Authorization: `Bearer ${key()}` },
+      });
+      const data = (await res.json()) as any;
+      if (data.status && data.data?.status === "success") {
+        const r: { credited: boolean; amount: number } = await ctx.runMutation(
+          internal.wallet.creditWallet,
+          { reference }
+        );
+        if (r.credited) { credited++; amount += r.amount; }
+      }
+    }
+    return { credited, amount };
+  },
+});
+
 export const verifyFunding = action({
   args: { reference: v.string() },
   returns: v.object({ success: v.boolean(), amount: v.number() }),

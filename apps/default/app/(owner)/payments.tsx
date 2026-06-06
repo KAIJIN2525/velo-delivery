@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -23,17 +23,43 @@ import { useConfirm } from "../../lib/confirm";
 const NAIRA = "₦";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
-const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A", "#2A2A1A"];
-function avatarColor(name: string) { return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]; }
-function initials(name: string) { return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2); }
-function riderShortId(id: string) { return `#RID-${id.slice(-4).toUpperCase()}`; }
-function batchId(id: string) { return `#SET-${id.slice(-6).toUpperCase()}`; }
+const AVATAR_COLORS = [
+  "#1A2A3A",
+  "#2A1A3A",
+  "#1A3A2A",
+  "#3A2A1A",
+  "#1A1A3A",
+  "#2A2A1A",
+];
+function avatarColor(name: string) {
+  return AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length];
+}
+function initials(name: string) {
+  return name
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+function riderShortId(id: string) {
+  return `#RID-${id.slice(-4).toUpperCase()}`;
+}
+function batchId(id: string) {
+  return `#SET-${id.slice(-6).toUpperCase()}`;
+}
 function nextFriday() {
   const d = new Date();
   d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
-  return d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+  return d.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
 }
-function naira(n: number) { return `${NAIRA}${n.toLocaleString("en")}`; }
+function naira(n: number) {
+  return `${NAIRA}${n.toLocaleString("en")}`;
+}
 
 function createStyles(t: Theme) {
   const isLight = t.bg === "#FFFFFF";
@@ -45,98 +71,205 @@ function createStyles(t: Theme) {
     // Top bar
     topBar: {
       backgroundColor: "#000000",
-      flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-      paddingHorizontal: 20, paddingTop: 52, paddingBottom: 16,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 20,
+      paddingTop: 52,
+      paddingBottom: 16,
     },
     topBarLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
     topBarTitle: { color: "#FFFFFF", fontSize: 18, fontWeight: "700" },
     topBarAvatar: {
-      width: 36, height: 36, borderRadius: 18,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
       backgroundColor: "rgba(255,255,255,0.15)",
-      alignItems: "center", justifyContent: "center",
+      alignItems: "center",
+      justifyContent: "center",
     },
 
     // Wallet card
     walletCard: {
-      flexDirection: "row", alignItems: "center",
-      marginHorizontal: 16, marginTop: 16,
-      backgroundColor: "#111111", borderRadius: 16, padding: 18,
+      flexDirection: "row",
+      alignItems: "center",
+      marginHorizontal: 16,
+      marginTop: 16,
+      backgroundColor: "#111111",
+      borderRadius: 16,
+      padding: 18,
     },
-    walletLabel: { fontSize: 11, fontWeight: "700", color: "rgba(255,255,255,0.5)", letterSpacing: 0.8, marginBottom: 6 },
-    walletBalance: { fontSize: 26, fontWeight: "900", color: "#FFFFFF", letterSpacing: -0.5 },
+    walletLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: "rgba(255,255,255,0.5)",
+      letterSpacing: 0.8,
+      marginBottom: 6,
+    },
+    walletBalance: {
+      fontSize: 26,
+      fontWeight: "900",
+      color: "#FFFFFF",
+      letterSpacing: -0.5,
+    },
     fundBtn: {
-      flexDirection: "row", alignItems: "center", gap: 6,
-      backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 12,
-      paddingHorizontal: 16, paddingVertical: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: "rgba(255,255,255,0.15)",
+      borderRadius: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
     },
     fundBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
-    modalSub: { fontSize: 14, color: t.textSecondary, lineHeight: 20, marginBottom: 20 },
-    quickRow: { flexDirection: "row", gap: 8, marginBottom: 20, flexWrap: "wrap" },
+    modalSub: {
+      fontSize: 14,
+      color: t.textSecondary,
+      lineHeight: 20,
+      marginBottom: 20,
+    },
+    quickRow: {
+      flexDirection: "row",
+      gap: 8,
+      marginBottom: 20,
+      flexWrap: "wrap",
+    },
     quickBtn: {
-      borderRadius: 100, paddingHorizontal: 14, paddingVertical: 8,
-      borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary,
+      borderRadius: 100,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.bgSecondary,
     },
     quickBtnText: { fontSize: 13, fontWeight: "600", color: t.text },
 
     // Hero card
     heroCard: {
-      margin: 16, borderRadius: 18,
+      margin: 16,
+      borderRadius: 18,
       backgroundColor: isLight ? "#EDE8DF" : "#1A1A1A",
       padding: 22,
-      borderWidth: 1, borderColor: isLight ? "#DDD6CC" : "#2D2D2D",
+      borderWidth: 1,
+      borderColor: isLight ? "#DDD6CC" : "#2D2D2D",
       overflow: "hidden",
     },
-    heroLabel: { fontSize: 11, fontWeight: "700", color: isLight ? "#8B7355" : "#9CA3AF", letterSpacing: 0.8, marginBottom: 10 },
-    heroAmountRow: { flexDirection: "row", alignItems: "flex-end", gap: 6, marginBottom: 20 },
-    heroAmount: { fontSize: 36, fontWeight: "900", color: t.text, letterSpacing: -1 },
-    heroCurrency: { fontSize: 13, fontWeight: "600", color: t.textSecondary, marginBottom: 5 },
+    heroLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: isLight ? "#8B7355" : "#9CA3AF",
+      letterSpacing: 0.8,
+      marginBottom: 10,
+    },
+    heroAmountRow: {
+      flexDirection: "row",
+      alignItems: "flex-end",
+      gap: 6,
+      marginBottom: 20,
+    },
+    heroAmount: {
+      fontSize: 36,
+      fontWeight: "900",
+      color: t.text,
+      letterSpacing: -1,
+    },
+    heroCurrency: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: t.textSecondary,
+      marginBottom: 5,
+    },
     heroPayBtn: {
-      backgroundColor: "#000000", borderRadius: 12,
-      paddingVertical: 14, alignItems: "center",
-      flexDirection: "row", justifyContent: "center", gap: 8,
+      backgroundColor: "#000000",
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 8,
       marginBottom: 10,
     },
     heroPayBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
     heroExportBtn: {
       backgroundColor: "transparent",
-      borderRadius: 12, borderWidth: 1,
+      borderRadius: 12,
+      borderWidth: 1,
       borderColor: isLight ? "#C8BEB0" : "#3D3D3D",
-      paddingVertical: 13, alignItems: "center",
-      flexDirection: "row", justifyContent: "center", gap: 8,
+      paddingVertical: 13,
+      alignItems: "center",
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 8,
     },
     heroExportBtnText: { color: t.text, fontWeight: "600", fontSize: 14 },
 
     // Info cards row
-    infoRow: { flexDirection: "row", marginHorizontal: 16, gap: 12, marginBottom: 12 },
+    infoRow: {
+      flexDirection: "row",
+      marginHorizontal: 16,
+      gap: 12,
+      marginBottom: 12,
+    },
     infoCard: {
-      flex: 1, backgroundColor: t.surface, borderRadius: 14, padding: 16,
-      borderWidth: 1, borderColor: t.border,
+      flex: 1,
+      backgroundColor: t.surface,
+      borderRadius: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: t.border,
     },
     infoCardLabel: { fontSize: 12, color: t.textSecondary, marginBottom: 6 },
-    infoCardValue: { fontSize: 26, fontWeight: "800", color: t.text, marginBottom: 10 },
-    progressBg: { height: 4, backgroundColor: t.bgTertiary, borderRadius: 2, overflow: "hidden" },
+    infoCardValue: {
+      fontSize: 26,
+      fontWeight: "800",
+      color: t.text,
+      marginBottom: 10,
+    },
+    progressBg: {
+      height: 4,
+      backgroundColor: t.bgTertiary,
+      borderRadius: 2,
+      overflow: "hidden",
+    },
     progressFill: { height: 4, backgroundColor: t.text, borderRadius: 2 },
     infoCardSub: { fontSize: 12, color: t.textSecondary, marginTop: 4 },
 
     // Section header
     sectionRow: {
-      flexDirection: "row", justifyContent: "space-between", alignItems: "center",
-      paddingHorizontal: 16, marginTop: 20, marginBottom: 12,
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 16,
+      marginTop: 20,
+      marginBottom: 12,
     },
     sectionTitle: { fontSize: 18, fontWeight: "800", color: t.text },
     sectionAction: { flexDirection: "row", alignItems: "center", gap: 4 },
-    sectionActionText: { fontSize: 13, color: t.textSecondary, fontWeight: "500" },
+    sectionActionText: {
+      fontSize: 13,
+      color: t.textSecondary,
+      fontWeight: "500",
+    },
 
     // Pending settlement cards
     settlementCard: {
-      backgroundColor: t.surface, marginHorizontal: 16, marginBottom: 10,
-      borderRadius: 14, padding: 16,
-      borderWidth: 1, borderColor: t.border,
-      flexDirection: "row", alignItems: "center", gap: 12,
+      backgroundColor: t.surface,
+      marginHorizontal: 16,
+      marginBottom: 10,
+      borderRadius: 14,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: t.border,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
     },
     settleAvatar: {
-      width: 46, height: 46, borderRadius: 10,
-      alignItems: "center", justifyContent: "center",
+      width: 46,
+      height: 46,
+      borderRadius: 10,
+      alignItems: "center",
+      justifyContent: "center",
     },
     settleAvatarText: { fontSize: 15, fontWeight: "800", color: "#FFFFFF" },
     settleInfo: { flex: 1 },
@@ -145,28 +278,49 @@ function createStyles(t: Theme) {
     settleDeliveries: { fontSize: 12, color: t.textSecondary },
     settleRight: { alignItems: "flex-end", gap: 8 },
     settleAmount: { fontSize: 15, fontWeight: "800", color: t.text },
-    settleAmountLabel: { fontSize: 9, fontWeight: "700", color: t.textTertiary, letterSpacing: 0.5 },
+    settleAmountLabel: {
+      fontSize: 9,
+      fontWeight: "700",
+      color: t.textTertiary,
+      letterSpacing: 0.5,
+    },
     settlePayBtn: {
-      backgroundColor: "#000000", borderRadius: 8,
-      paddingHorizontal: 16, paddingVertical: 8,
+      backgroundColor: "#000000",
+      borderRadius: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
     },
     settlePayBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
 
     // History table
     historyTable: {
-      backgroundColor: t.surface, marginHorizontal: 16,
-      borderRadius: 14, overflow: "hidden",
-      borderWidth: 1, borderColor: t.border,
+      backgroundColor: t.surface,
+      marginHorizontal: 16,
+      borderRadius: 14,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: t.border,
     },
     historyHeader: {
-      flexDirection: "row", backgroundColor: t.bgTertiary,
-      paddingHorizontal: 14, paddingVertical: 10,
-      borderBottomWidth: 1, borderBottomColor: t.border,
+      flexDirection: "row",
+      backgroundColor: t.bgTertiary,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
     },
-    historyHeaderText: { fontSize: 10, fontWeight: "800", color: t.textSecondary, letterSpacing: 0.5 },
+    historyHeaderText: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: t.textSecondary,
+      letterSpacing: 0.5,
+    },
     historyRow: {
-      flexDirection: "row", paddingHorizontal: 14, paddingVertical: 13,
-      borderBottomWidth: 1, borderBottomColor: t.border,
+      flexDirection: "row",
+      paddingHorizontal: 14,
+      paddingVertical: 13,
+      borderBottomWidth: 1,
+      borderBottomColor: t.border,
     },
     historyRowLast: { borderBottomWidth: 0 },
     historyCell: { fontSize: 13, color: t.text, fontWeight: "500" },
@@ -177,28 +331,98 @@ function createStyles(t: Theme) {
     colAmount: { flex: 0.9, alignItems: "flex-end" },
 
     // Empty
-    emptyText: { color: t.textSecondary, fontSize: 13, textAlign: "center", paddingVertical: 20 },
+    emptyText: {
+      color: t.textSecondary,
+      fontSize: 13,
+      textAlign: "center",
+      paddingVertical: 20,
+    },
 
     // Pay modal
-    modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+    modalOverlay: {
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.6)",
+      justifyContent: "flex-end",
+    },
     modalCard: {
       backgroundColor: t.surface,
-      borderTopLeftRadius: 24, borderTopRightRadius: 24,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
       padding: 24,
-      borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1, borderColor: t.border,
+      borderTopWidth: 1,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: t.border,
     },
-    modalHandle: { width: 40, height: 4, backgroundColor: t.border, borderRadius: 2, alignSelf: "center", marginBottom: 20 },
-    modalTitle: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 4 },
-    modalRiderName: { fontSize: 15, fontWeight: "600", color: t.accent, marginBottom: 20 },
-    fieldLabel: { fontSize: 11, fontWeight: "700", color: t.textSecondary, letterSpacing: 0.4, marginBottom: 8 },
+    modalHandle: {
+      width: 40,
+      height: 4,
+      backgroundColor: t.border,
+      borderRadius: 2,
+      alignSelf: "center",
+      marginBottom: 20,
+    },
+    modalTitle: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: t.text,
+      marginBottom: 4,
+    },
+    modalRiderName: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: t.accent,
+      marginBottom: 20,
+    },
+    fieldLabel: {
+      fontSize: 11,
+      fontWeight: "700",
+      color: t.textSecondary,
+      letterSpacing: 0.4,
+      marginBottom: 8,
+    },
     currencyRow: { flexDirection: "row" as const, gap: 8, marginBottom: 16 },
-    currencyBtn: { borderRadius: 100, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1, borderColor: t.border, backgroundColor: t.bgSecondary },
+    currencyBtn: {
+      borderRadius: 100,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderWidth: 1,
+      borderColor: t.border,
+      backgroundColor: t.bgSecondary,
+    },
     currencyBtnActive: { backgroundColor: t.text, borderColor: t.text },
     currencyText: { fontSize: 12, color: t.textSecondary, fontWeight: "600" },
     currencyTextActive: { color: t.bg },
-    amountInput: { borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 14, fontSize: 28, fontWeight: "800", color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16, textAlign: "center" as const },
-    noteInput: { borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: t.text, backgroundColor: t.bgSecondary, marginBottom: 16 },
-    primaryBtn: { backgroundColor: t.text, borderRadius: 12, paddingVertical: 15, alignItems: "center" },
+    amountInput: {
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      fontSize: 28,
+      fontWeight: "800",
+      color: t.text,
+      backgroundColor: t.bgSecondary,
+      marginBottom: 16,
+      textAlign: "center" as const,
+    },
+    noteInput: {
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 14,
+      color: t.text,
+      backgroundColor: t.bgSecondary,
+      marginBottom: 16,
+    },
+    primaryBtn: {
+      backgroundColor: t.text,
+      borderRadius: 12,
+      paddingVertical: 15,
+      alignItems: "center",
+    },
     primaryBtnText: { color: t.bg, fontWeight: "700", fontSize: 15 },
     cancelBtn: { alignItems: "center", paddingVertical: 12 },
     cancelBtnText: { color: t.textSecondary, fontWeight: "500", fontSize: 14 },
@@ -214,13 +438,26 @@ export default function PaymentsScreen() {
   const toast = useToast();
   const confirm = useConfirm();
 
-  const riders      = useQuery(api.riders.listAll) ?? [];
+  const riders = useQuery(api.riders.listAll) ?? [];
   const paymentList = useQuery(api.payments.listByOwner) ?? [];
   const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
-  const wallet      = useQuery(api.wallet.getMyWallet);
+  const wallet = useQuery(api.wallet.getMyWallet);
   const payRiderTransfer = useAction(api.paystack.payRiderTransfer);
   const initializeFunding = useAction(api.paystack.initializeFunding);
   const verifyFunding = useAction(api.paystack.verifyFunding);
+  const reconcileFundings = useAction(api.paystack.reconcileFundings);
+
+  // Recover any payments that completed but weren't credited (e.g. tab closed early)
+  useEffect(() => {
+    reconcileFundings({})
+      .then((r) => {
+        if (r.credited > 0)
+          toast.success(
+            `Wallet credited ${naira(r.amount)} from a previous payment.`,
+          );
+      })
+      .catch(() => {});
+  }, []);
 
   const [payingId, setPayingId] = useState<string | null>(null);
   const [showFund, setShowFund] = useState(false);
@@ -231,10 +468,15 @@ export default function PaymentsScreen() {
 
   async function handleFundWallet() {
     const amt = parseFloat(fundAmount);
-    if (!fundAmount || isNaN(amt) || amt < 100) { toast.error("Enter at least ₦100."); return; }
+    if (!fundAmount || isNaN(amt) || amt < 100) {
+      toast.error("Enter at least ₦100.");
+      return;
+    }
     setFunding(true);
     try {
-      const { authorizationUrl, reference } = await initializeFunding({ amount: amt });
+      const { authorizationUrl, reference } = await initializeFunding({
+        amount: amt,
+      });
       // Open Paystack checkout. On web this is a separate tab we can't track,
       // so we poll verify until Paystack confirms the payment.
       WebBrowser.openBrowserAsync(authorizationUrl).catch(() => {});
@@ -258,7 +500,9 @@ export default function PaymentsScreen() {
         setShowFund(false);
         setFundAmount("");
       } else {
-        toast.info("Payment not confirmed yet. It'll reflect once Paystack settles it.");
+        toast.info(
+          "Payment not confirmed yet. It'll reflect once Paystack settles it.",
+        );
       }
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Could not start payment.");
@@ -268,8 +512,11 @@ export default function PaymentsScreen() {
   }
 
   const displayTotal = settlements.reduce((s, x) => s + x.totalFee, 0);
-  const activeRiders = riders.filter((r) => r.isActive && r.status !== "offline");
-  const activeRatio = riders.length > 0 ? activeRiders.length / riders.length : 0;
+  const activeRiders = riders.filter(
+    (r) => r.isActive && r.status !== "offline",
+  );
+  const activeRatio =
+    riders.length > 0 ? activeRiders.length / riders.length : 0;
 
   type Settlement = (typeof settlements)[number];
 
@@ -287,13 +534,20 @@ export default function PaymentsScreen() {
       toast.success(`${naira(s.totalFee)} transferred to ${s.riderName}.`);
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Payment failed.");
-    } finally { setPayingId(null); }
+    } finally {
+      setPayingId(null);
+    }
   }
 
   async function handlePayAll() {
-    if (settlements.length === 0) { toast.info("All riders are settled — nothing pending."); return; }
+    if (settlements.length === 0) {
+      toast.info("All riders are settled — nothing pending.");
+      return;
+    }
     if (balance < displayTotal) {
-      toast.error(`Fund your wallet — you need ${naira(displayTotal - balance)} more.`);
+      toast.error(
+        `Fund your wallet — you need ${naira(displayTotal - balance)} more.`,
+      );
       return;
     }
     const ok = await confirm({
@@ -313,8 +567,14 @@ export default function PaymentsScreen() {
       }
     }
     setPayingId(null);
-    if (failures === 0) toast.success(`Paid ${naira(displayTotal)} across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}.`);
-    else toast.info(`${settlements.length - failures} paid, ${failures} skipped (no payout account or funds).`);
+    if (failures === 0)
+      toast.success(
+        `Paid ${naira(displayTotal)} across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}.`,
+      );
+    else
+      toast.info(
+        `${settlements.length - failures} paid, ${failures} skipped (no payout account or funds).`,
+      );
   }
 
   const content = (
@@ -324,25 +584,45 @@ export default function PaymentsScreen() {
         <View style={styles.topBarLeft}>
           <TouchableOpacity
             onPress={() => router.back()}
-            style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(255,255,255,0.12)", alignItems: "center", justifyContent: "center", marginRight: 4 }}
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: "rgba(255,255,255,0.12)",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: 4,
+            }}
           >
             <Ionicons name="chevron-back" size={18} color="#FFFFFF" />
           </TouchableOpacity>
           <Text style={styles.topBarTitle}>Payments</Text>
         </View>
-        <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>
+        <TouchableOpacity
+          style={styles.topBarAvatar}
+          onPress={() => router.push("/(owner)/profile")}
+        >
           <Ionicons name="person-outline" size={16} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 40 }}
+      >
         {/* ── Wallet balance ── */}
         <View style={styles.walletCard}>
           <View style={{ flex: 1 }}>
             <Text style={styles.walletLabel}>WALLET BALANCE</Text>
-            <Text style={styles.walletBalance}>{NAIRA}{balance.toLocaleString("en")}</Text>
+            <Text style={styles.walletBalance}>
+              {NAIRA}
+              {balance.toLocaleString("en")}
+            </Text>
           </View>
-          <TouchableOpacity style={styles.fundBtn} onPress={() => setShowFund(true)}>
+          <TouchableOpacity
+            style={styles.fundBtn}
+            onPress={() => setShowFund(true)}
+          >
             <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
             <Text style={styles.fundBtnText}>Fund</Text>
           </TouchableOpacity>
@@ -352,7 +632,10 @@ export default function PaymentsScreen() {
         <View style={styles.heroCard}>
           <Text style={styles.heroLabel}>TOTAL PENDING PAYOUTS</Text>
           <View style={styles.heroAmountRow}>
-            <Text style={styles.heroAmount}>{NAIRA}{displayTotal.toLocaleString("en")}</Text>
+            <Text style={styles.heroAmount}>
+              {NAIRA}
+              {displayTotal.toLocaleString("en")}
+            </Text>
             <Text style={styles.heroCurrency}>NGN</Text>
           </View>
           <TouchableOpacity
@@ -384,7 +667,12 @@ export default function PaymentsScreen() {
             <Text style={styles.infoCardLabel}>Active Riders</Text>
             <Text style={styles.infoCardValue}>{activeRiders.length}</Text>
             <View style={styles.progressBg}>
-              <View style={[styles.progressFill, { width: `${activeRatio * 100}%` as unknown as number }]} />
+              <View
+                style={[
+                  styles.progressFill,
+                  { width: `${activeRatio * 100}%` as unknown as number },
+                ]}
+              />
             </View>
           </View>
           <View style={styles.infoCard}>
@@ -404,18 +692,30 @@ export default function PaymentsScreen() {
         </View>
 
         {settlements.length === 0 ? (
-          <Text style={styles.emptyText}>All riders are settled — nothing pending</Text>
+          <Text style={styles.emptyText}>
+            All riders are settled — nothing pending
+          </Text>
         ) : (
           settlements.map((s) => (
             <View key={s.riderId} style={styles.settlementCard}>
-              <View style={[styles.settleAvatar, { backgroundColor: avatarColor(s.riderName) }]}>
-                <Text style={styles.settleAvatarText}>{initials(s.riderName)}</Text>
+              <View
+                style={[
+                  styles.settleAvatar,
+                  { backgroundColor: avatarColor(s.riderName) },
+                ]}
+              >
+                <Text style={styles.settleAvatarText}>
+                  {initials(s.riderName)}
+                </Text>
               </View>
               <View style={styles.settleInfo}>
                 <Text style={styles.settleName}>{s.riderName}</Text>
-                <Text style={styles.settleId}>ID: {riderShortId(s.riderId)}</Text>
+                <Text style={styles.settleId}>
+                  ID: {riderShortId(s.riderId)}
+                </Text>
                 <Text style={styles.settleDeliveries}>
-                  • {s.deliveryCount} {s.deliveryCount > 1 ? "deliveries" : "delivery"} pending
+                  • {s.deliveryCount}{" "}
+                  {s.deliveryCount > 1 ? "deliveries" : "delivery"} pending
                 </Text>
               </View>
               <View style={styles.settleRight}>
@@ -424,7 +724,10 @@ export default function PaymentsScreen() {
                   <Text style={styles.settleAmountLabel}>AGREED FEE</Text>
                 </View>
                 <TouchableOpacity
-                  style={[styles.settlePayBtn, payingId === s.riderId && { opacity: 0.6 }]}
+                  style={[
+                    styles.settlePayBtn,
+                    payingId === s.riderId && { opacity: 0.6 },
+                  ]}
                   onPress={() => settleRider(s)}
                   disabled={payingId === s.riderId}
                 >
@@ -451,37 +754,57 @@ export default function PaymentsScreen() {
         <View style={styles.historyTable}>
           {/* Header */}
           <View style={styles.historyHeader}>
-            <Text style={[styles.historyHeaderText, styles.colBatch]}>BATCH ID</Text>
+            <Text style={[styles.historyHeaderText, styles.colBatch]}>
+              BATCH ID
+            </Text>
             <Text style={[styles.historyHeaderText, styles.colDate]}>DATE</Text>
-            <Text style={[styles.historyHeaderText, styles.colCount]}>RIDERS</Text>
+            <Text style={[styles.historyHeaderText, styles.colCount]}>
+              RIDERS
+            </Text>
             <View style={styles.colAmount}>
               <Text style={styles.historyHeaderText}>AMOUNT</Text>
             </View>
           </View>
 
           {paymentList.length === 0 ? (
-            <Text style={[styles.emptyText, { paddingHorizontal: 14 }]}>No payment history yet</Text>
+            <Text style={[styles.emptyText, { paddingHorizontal: 14 }]}>
+              No payment history yet
+            </Text>
           ) : (
             paymentList.slice(0, 8).map((p, i) => {
               const isLast = i === Math.min(paymentList.length, 8) - 1;
               const date = new Date(p._creationTime);
               return (
-                <View key={p._id} style={[styles.historyRow, isLast && styles.historyRowLast]}>
+                <View
+                  key={p._id}
+                  style={[styles.historyRow, isLast && styles.historyRowLast]}
+                >
                   <View style={styles.colBatch}>
                     <Text style={styles.historyCell}>{batchId(p._id)}</Text>
                   </View>
                   <View style={styles.colDate}>
                     <Text style={styles.historyCell}>
-                      {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                      {date.toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
                     </Text>
-                    <Text style={styles.historyCellSub}>{date.getFullYear()}</Text>
+                    <Text style={styles.historyCellSub}>
+                      {date.getFullYear()}
+                    </Text>
                   </View>
                   <View style={styles.colCount}>
-                    <Text style={styles.historyCell}>{p.riderName.split(" ")[0]}</Text>
+                    <Text style={styles.historyCell}>
+                      {p.riderName.split(" ")[0]}
+                    </Text>
                   </View>
                   <View style={styles.colAmount}>
                     <Text style={[styles.historyCell, { textAlign: "right" }]}>
-                      {NAIRA}{p.amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      {NAIRA}
+                      {p.amount.toLocaleString("en", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </Text>
                   </View>
                 </View>
@@ -498,7 +821,8 @@ export default function PaymentsScreen() {
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Fund Wallet</Text>
             <Text style={styles.modalSub}>
-              Add money to your wallet via Paystack (card, bank transfer or USSD). Rider payouts are drawn from this balance.
+              Add money to your wallet via Paystack (card, bank transfer or
+              USSD). Rider payouts are drawn from this balance.
             </Text>
             <Text style={styles.fieldLabel}>AMOUNT (₦)</Text>
             <TextInput
@@ -512,8 +836,14 @@ export default function PaymentsScreen() {
             />
             <View style={styles.quickRow}>
               {[5000, 10000, 25000, 50000].map((q) => (
-                <TouchableOpacity key={q} style={styles.quickBtn} onPress={() => setFundAmount(String(q))}>
-                  <Text style={styles.quickBtnText}>₦{q.toLocaleString("en")}</Text>
+                <TouchableOpacity
+                  key={q}
+                  style={styles.quickBtn}
+                  onPress={() => setFundAmount(String(q))}
+                >
+                  <Text style={styles.quickBtnText}>
+                    ₦{q.toLocaleString("en")}
+                  </Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -523,15 +853,23 @@ export default function PaymentsScreen() {
               disabled={funding}
             >
               {funding ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <View
+                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+                >
                   <ActivityIndicator color={t.bg} />
-                  <Text style={styles.primaryBtnText}>Waiting for payment…</Text>
+                  <Text style={styles.primaryBtnText}>
+                    Waiting for payment…
+                  </Text>
                 </View>
               ) : (
                 <Text style={styles.primaryBtnText}>Continue to Paystack</Text>
               )}
             </TouchableOpacity>
-            <TouchableOpacity style={styles.cancelBtn} onPress={() => setShowFund(false)} disabled={funding}>
+            <TouchableOpacity
+              style={styles.cancelBtn}
+              onPress={() => setShowFund(false)}
+              disabled={funding}
+            >
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
