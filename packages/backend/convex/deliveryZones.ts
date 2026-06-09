@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
+import { assertCanAddZone } from "./subscriptions";
 
 const zoneObject = v.object({
   _id: v.id("deliveryZones"),
@@ -68,6 +69,7 @@ export const create = mutation({
     const ownerId = await requireOwner(ctx);
     if (!args.name.trim()) throw new Error("Zone name is required");
     if (args.fee < 0 || isNaN(args.fee)) throw new Error("Enter a valid fee");
+    await assertCanAddZone(ctx, ownerId);
     return await ctx.db.insert("deliveryZones", {
       ownerId,
       name: args.name.trim(),

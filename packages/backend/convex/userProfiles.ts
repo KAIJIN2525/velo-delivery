@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
+import { assertCanAddRider } from "./subscriptions";
 
 export const getMyProfile = query({
   args: {},
@@ -25,6 +26,32 @@ export const getMyProfile = query({
       .query("userProfiles")
       .withIndex("by_userId", (q) => q.eq("userId", userId))
       .first();
+  },
+});
+
+/** Update the signed-in user's own name / phone. Scoped to their profile only. */
+export const updateMyProfile = mutation({
+  args: { name: v.optional(v.string()), phone: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new Error("Not authenticated");
+    const profile = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .first();
+    if (!profile) throw new Error("Profile not found");
+
+    const patch: { name?: string; phone?: string } = {};
+    if (args.name !== undefined) {
+      const name = args.name.trim();
+      if (!name) throw new Error("Name can't be empty");
+      patch.name = name;
+    }
+    if (args.phone !== undefined) patch.phone = args.phone.trim();
+
+    if (Object.keys(patch).length > 0) await ctx.db.patch(profile._id, patch);
+    return null;
   },
 });
 
@@ -80,6 +107,13 @@ export const createProfile = mutation({
       }
       ownerId = invite.ownerId;
       acceptedInviteId = invite._id;
+
+      // Integrity gate: don't let a fleet exceed its plan's rider cap via stacked invites.
+      try {
+        await assertCanAddRider(ctx, invite.ownerId);
+      } catch {
+        throw new Error("This fleet is full on its current plan. Ask the owner to upgrade, then try again.");
+      }
     }
 
     const profileId = await ctx.db.insert("userProfiles", {

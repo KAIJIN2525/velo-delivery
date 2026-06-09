@@ -21,6 +21,7 @@ import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
+import { usePaywall } from "../../lib/plan";
 
 const PAY_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"];
 
@@ -293,6 +294,7 @@ export default function RidersScreen() {
   const [search, setSearch] = useState("");
   const toast = useToast();
   const confirm = useConfirm();
+  const handlePaywall = usePaywall();
   const [showInvite, setShowInvite] = useState(false);
   const [inviteeName, setInviteeName] = useState("");
   const [inviteePhone, setInviteePhone] = useState("");
@@ -345,6 +347,7 @@ export default function RidersScreen() {
       setInviteeName("");
       setInviteePhone("");
     } catch (e: unknown) {
+      if (await handlePaywall(e)) return;
       toast.error(e instanceof Error ? e.message : "Failed to create invite");
     } finally {
       setCreating(false);
@@ -374,7 +377,9 @@ export default function RidersScreen() {
           <Text style={styles.topBarBrand}>VELO</Text>
         </View>
         <View style={styles.topBarRight}>
-          <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          <TouchableOpacity onPress={() => router.push("/(owner)/notifications")}>
+            <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
           <TouchableOpacity style={styles.topBarAvatar} onPress={() => router.push("/(owner)/profile")}>
             <Ionicons name="person-outline" size={16} color="#FFFFFF" />
           </TouchableOpacity>

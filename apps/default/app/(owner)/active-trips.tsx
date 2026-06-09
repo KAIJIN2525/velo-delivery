@@ -17,6 +17,7 @@ import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
 import { STATUS_LABELS } from "../../lib/colors";
+import { openWhatsApp, statusMessage } from "../../lib/whatsapp";
 
 const COLUMNS = ["pending", "assigned", "picked_up", "in_transit", "delivered"] as const;
 
@@ -150,6 +151,17 @@ function createStyles(t: Theme) {
       borderBottomColor: t.border,
     },
     reassignItemText: { fontSize: 14, color: t.text },
+    whatsappBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      backgroundColor: "#25D366",
+      borderRadius: 12,
+      paddingVertical: 14,
+      marginTop: 4,
+    },
+    whatsappBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
   });
 }
 
@@ -192,6 +204,22 @@ export default function ActiveTripsScreen() {
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Failed to cancel trip.");
     }
+  }
+
+  async function handleWhatsApp(trip: Record<string, unknown>) {
+    const phone = trip.customerPhone as string | null | undefined;
+    if (!phone) {
+      toast.error("No phone number saved for this customer.");
+      return;
+    }
+    const msg = statusMessage({
+      status: trip.status as string,
+      customerName: trip.customerName as string | null,
+      riderName: trip.riderName as string | null,
+      dropoffAddress: trip.dropoffAddress as string | null,
+    });
+    const ok = await openWhatsApp(phone, msg);
+    if (!ok) toast.error("Couldn't open WhatsApp for that number.");
   }
 
   const elapsed = (ts: number) => {
@@ -275,6 +303,18 @@ export default function ActiveTripsScreen() {
                     <Text style={styles.detailLabel}>NOTES</Text>
                     <Text style={styles.detailValue}>{selectedTrip.notesToRider as string}</Text>
                   </View>
+                )}
+                {(selectedTrip.customerPhone as string | undefined) && (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>CUSTOMER PHONE</Text>
+                    <Text style={styles.detailValue}>{selectedTrip.customerPhone as string}</Text>
+                  </View>
+                )}
+                {(selectedTrip.customerPhone as string | undefined) && (
+                  <TouchableOpacity style={styles.whatsappBtn} onPress={() => handleWhatsApp(selectedTrip)}>
+                    <Ionicons name="logo-whatsapp" size={18} color="#FFFFFF" />
+                    <Text style={styles.whatsappBtnText}>Message Customer on WhatsApp</Text>
+                  </TouchableOpacity>
                 )}
                 <View style={styles.modalActions}>
                   {availableRiders.length > 0 && selectedTrip.status !== "delivered" && selectedTrip.status !== "cancelled" && (

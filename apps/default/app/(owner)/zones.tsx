@@ -19,6 +19,7 @@ import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
+import { usePaywall } from "../../lib/plan";
 
 function createStyles(t: Theme) {
   const isLight = t.bg === "#FFFFFF";
@@ -114,6 +115,7 @@ export default function ZonesScreen() {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
+  const handlePaywall = usePaywall();
 
   const zones = useQuery(api.deliveryZones.listMine) ?? [];
   const ensureDefaults = useMutation(api.deliveryZones.ensureDefaults);
@@ -159,6 +161,7 @@ export default function ZonesScreen() {
       }
       setModalOpen(false);
     } catch (e: unknown) {
+      if (await handlePaywall(e)) return;
       toast.error(e instanceof Error ? e.message : "Failed to save zone.");
     } finally { setSaving(false); }
   }

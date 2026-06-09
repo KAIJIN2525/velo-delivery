@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -181,6 +181,8 @@ export default function RiderHistory() {
   const now = Date.now();
   const last30 = trips.filter((t) => (t._creationTime as number) >= now - 30 * 86400000);
   const totalEarned = earnings?.totalEarned ?? 0;
+  const [showAll, setShowAll] = useState(false);
+  const visibleTrips = showAll ? trips : last30;
 
   // Show performance banner after every 3rd trip card
   const BANNER_AFTER = 2;
@@ -193,14 +195,10 @@ export default function RiderHistory() {
           <Ionicons name="bus-outline" size={18} color="#FFFFFF" />
           <Text style={styles.topBarBrand}>VELO</Text>
         </View>
-        <View style={styles.topBarRight}>
-          <Ionicons name="search-outline" size={22} color="#FFFFFF" />
-          <Ionicons name="filter-outline" size={22} color="#FFFFFF" />
-        </View>
       </View>
 
       <FlatList
-        data={last30}
+        data={visibleTrips}
         keyExtractor={(item) => item._id as string}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
@@ -234,7 +232,7 @@ export default function RiderHistory() {
 
             {/* Section header */}
             <View style={styles.sectionRow}>
-              <Text style={styles.sectionTitle}>Last 30 Days</Text>
+              <Text style={styles.sectionTitle}>{showAll ? "All Trips" : "Last 30 Days"}</Text>
               <Text style={styles.sectionDate}>
                 {new Date(now - 30 * 86400000).toLocaleDateString("en-NG", { month: "short", day: "numeric" })}
                 {" – "}
@@ -252,8 +250,8 @@ export default function RiderHistory() {
         }
         ListFooterComponent={
           trips.length > last30.length ? (
-            <TouchableOpacity style={styles.loadMoreBtn}>
-              <Text style={styles.loadMoreText}>LOAD EARLIER TRIPS</Text>
+            <TouchableOpacity style={styles.loadMoreBtn} onPress={() => setShowAll((v) => !v)}>
+              <Text style={styles.loadMoreText}>{showAll ? "SHOW RECENT ONLY" : "LOAD EARLIER TRIPS"}</Text>
             </TouchableOpacity>
           ) : null
         }

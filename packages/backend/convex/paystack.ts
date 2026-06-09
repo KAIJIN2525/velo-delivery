@@ -2,6 +2,7 @@ import { action } from "./_generated/server";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
+import { BUSINESS_PRICE } from "./subscriptions";
 
 function key(): string {
   const k = process.env.PAYSTACK_SECRET_KEY;
@@ -19,14 +20,18 @@ function userIdFromSubject(subject: string): Id<"users"> {
 // ─── Wallet funding ───────────────────────────────────────────────────────────
 
 export const initializeFunding = action({
-  args: { amount: v.number() }, // Naira
+  args: { amount: v.number(), callbackUrl: v.optional(v.string()) }, // Naira
   returns: v.object({ authorizationUrl: v.string(), reference: v.string() }),
-  handler: async (ctx, { amount }) => {
+  handler: async (ctx, { amount, callbackUrl }) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error("Not authenticated");
     if (amount < 100) throw new Error("Minimum funding is ₦100");
 
     const ownerId = userIdFromSubject(identity.subject);
+    const business: boolean = await ctx.runQuery(internal.subscriptions.checkBusiness, { ownerId });
+    if (!business) {
+      throw new Error("UPGRADE_REQUIRED: Wallet funding is a Business feature. Upgrade to unlock it.");
+    }
     const dbEmail: string | null = await ctx.runQuery(internal.wallet.getUserEmail, { userId: ownerId });
     const email =
       (typeof identity.email === "string" && identity.email.includes("@") ? identity.email : null) ??
@@ -36,7 +41,11 @@ export const initializeFunding = action({
     const res = await fetch(`${PAYSTACK}/transaction/initialize`, {
       method: "POST",
       headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ email, amount: Math.round(amount * 100) }), // kobo
+      body: JSON.stringify({
+        email,
+        amount: Math.round(amount * 100), // kobo
+        ...(callbackUrl ? { callback_url: callbackUrl } : {}),
+      }),
     });
     const data = (await res.json()) as any;
     if (!data.status) throw new Error(data.message ?? "Failed to start payment");
@@ -188,6 +197,11 @@ export const payRiderTransfer = action({
     if (!identity) throw new Error("Not authenticated");
     const ownerId = userIdFromSubject(identity.subject);
 
+    const business: boolean = await ctx.runQuery(internal.subscriptions.checkBusiness, { ownerId });
+    if (!business) {
+      throw new Error("UPGRADE_REQUIRED: Automatic payouts are a Business feature. Settle riders manually or upgrade.");
+    }
+
     const info: {
       total: number;
       recipientCode: string | null;
@@ -230,5 +244,91 @@ export const payRiderTransfer = action({
       transferRef: data.data?.transfer_code as string | undefined,
     });
     return { paid: true, amount: info.total };
+  },
+});
+
+// ─── Subscription (Business plan) upgrade ─────────────────────────────────────
+
+export const initializeSubscription = action({
+  args: { callbackUrl: v.optional(v.string()) },
+  returns: v.object({ authorizationUrl: v.string(), reference: v.string() }),
+  handler: async (ctx, { callbackUrl }) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Not authenticated");
+
+    const ownerId = userIdFromSubject(identity.subject);
+    const dbEmail: string | null = await ctx.runQuery(internal.wallet.getUserEmail, { userId: ownerId });
+    const email =
+      (typeof identity.email === "string" && identity.email.includes("@") ? identity.email : null) ??
+      dbEmail ??
+      `velo-${ownerId}@velo.app`;
+
+    const res = await fetch(`${PAYSTACK}/transaction/initialize`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key()}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email,
+        amount: Math.round(BUSINESS_PRICE * 100), // kobo
+        ...(callbackUrl ? { callback_url: callbackUrl } : {}),
+      }),
+    });
+    const data = (await res.json()) as any;
+    if (!data.status) throw new Error(data.message ?? "Failed to start payment");
+
+    const reference = data.data.reference as string;
+    await ctx.runMutation(internal.subscriptions.recordSubscriptionPending, {
+      ownerId,
+      reference,
+      amount: BUSINESS_PRICE,
+    });
+    return { authorizationUrl: data.data.authorization_url as string, reference };
+  },
+});
+
+export const verifySubscription = action({
+  args: { reference: v.string() },
+  returns: v.object({ success: v.boolean(), currentPeriodEnd: v.number() }),
+  handler: async (ctx, { reference }) => {
+    const res = await fetch(`${PAYSTACK}/transaction/verify/${reference}`, {
+      headers: { Authorization: `Bearer ${key()}` },
+    });
+    const data = (await res.json()) as any;
+    if (!data.status || data.data?.status !== "success") {
+      return { success: false, currentPeriodEnd: 0 };
+    }
+    const result: { activated: boolean; currentPeriodEnd: number } = await ctx.runMutation(
+      internal.subscriptions.activateBusiness,
+      { reference }
+    );
+    return { success: true, currentPeriodEnd: result.currentPeriodEnd };
+  },
+});
+
+/** Re-verify any pending upgrade attempts and activate successful ones. */
+export const reconcileSubscription = action({
+  args: {},
+  returns: v.object({ activated: v.boolean(), currentPeriodEnd: v.number() }),
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return { activated: false, currentPeriodEnd: 0 };
+    const ownerId = userIdFromSubject(identity.subject);
+    const refs: string[] = await ctx.runQuery(internal.subscriptions.listPendingSubscriptionPayments, { ownerId });
+
+    let activated = false;
+    let currentPeriodEnd = 0;
+    for (const reference of refs) {
+      const res = await fetch(`${PAYSTACK}/transaction/verify/${reference}`, {
+        headers: { Authorization: `Bearer ${key()}` },
+      });
+      const data = (await res.json()) as any;
+      if (data.status && data.data?.status === "success") {
+        const r: { activated: boolean; currentPeriodEnd: number } = await ctx.runMutation(
+          internal.subscriptions.activateBusiness,
+          { reference }
+        );
+        if (r.activated) { activated = true; currentPeriodEnd = r.currentPeriodEnd; }
+      }
+    }
+    return { activated, currentPeriodEnd };
   },
 });

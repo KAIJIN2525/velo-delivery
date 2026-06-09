@@ -10,6 +10,7 @@ import {
   Animated,
 } from "react-native";
 import { useQuery } from "convex/react";
+import { useRouter } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
@@ -218,6 +219,7 @@ export default function TrackingScreen() {
   const isMobile = width < 768;
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const router = useRouter();
 
   const riders     = useQuery(api.riders.listAll) ?? [];
   const allTrips   = useQuery(api.trips.listAll) ?? [];
@@ -319,8 +321,9 @@ export default function TrackingScreen() {
           <Text style={styles.headerBrand}>VELO</Text>
         </View>
         <View style={styles.headerRight}>
-          <Ionicons name="search-outline" size={22} color="#FFFFFF" />
-          <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          <TouchableOpacity onPress={() => router.push("/(owner)/notifications")}>
+            <Ionicons name="notifications-outline" size={22} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
       </View>
 

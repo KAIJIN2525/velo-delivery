@@ -1,8 +1,24 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, internalMutation } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { internal } from "./_generated/api";
 import { sendPush } from "./push";
+import { scheduleSms } from "./sms";
+import { assertCanDispatch, isBusiness } from "./subscriptions";
+
+/** Resolve a customer's phone — owner-typed `phone`, else the app user's profile phone. */
+async function resolveCustomerPhone(ctx: any, customer: any): Promise<string | null> {
+  if (!customer) return null;
+  if (customer.phone) return customer.phone as string;
+  if (customer.userId) {
+    const p = await ctx.db
+      .query("userProfiles")
+      .withIndex("by_userId", (q: any) => q.eq("userId", customer.userId))
+      .first();
+    return p?.phone ?? null;
+  }
+  return null;
+}
 
 const tripStatus = v.union(
   v.literal("pending"),
@@ -17,8 +33,15 @@ export const listAll = query({
   args: {},
   returns: v.array(v.any()),
   handler: async (ctx) => {
-    const trips = await ctx.db.query("trips").order("desc").collect();
-    return await enrichTrips(ctx, trips);
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    // Scoped to the signed-in owner — never expose other businesses' trips.
+    const trips = await ctx.db
+      .query("trips")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+      .order("desc")
+      .collect();
+    return await enrichTrips(ctx, trips, { includeCustomerPhone: true });
   },
 });
 
@@ -26,16 +49,49 @@ export const listActive = query({
   args: {},
   returns: v.array(v.any()),
   handler: async (ctx) => {
-    const statuses = ["pending", "assigned", "picked_up", "in_transit"] as const;
-    const all = [];
-    for (const status of statuses) {
-      const trips = await ctx.db
-        .query("trips")
-        .withIndex("by_status", (q) => q.eq("status", status))
-        .collect();
-      all.push(...trips);
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    const owned = await ctx.db
+      .query("trips")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", userId))
+      .collect();
+    const active = owned.filter((t) =>
+      ["pending", "assigned", "picked_up", "in_transit"].includes(t.status)
+    );
+    return await enrichTrips(ctx, active, { includeCustomerPhone: true });
+  },
+});
+
+/**
+ * One-time migration: set `ownerId` on legacy trips created before owner-scoping.
+ * Derives the owner from the trip's customer, falling back to the assigned rider.
+ * Idempotent — only fills trips that are missing an owner. Run via:
+ *   npx convex run trips:backfillTripOwners
+ */
+export const backfillTripOwners = internalMutation({
+  args: {},
+  returns: v.object({ updated: v.number(), skipped: v.number() }),
+  handler: async (ctx) => {
+    const trips = await ctx.db.query("trips").collect();
+    let updated = 0;
+    let skipped = 0;
+    for (const trip of trips) {
+      if (trip.ownerId) continue;
+      let ownerId: typeof trip.ownerId = undefined;
+      const customer = await ctx.db.get(trip.customerId);
+      if (customer?.ownerId) ownerId = customer.ownerId;
+      if (!ownerId && trip.assignedRiderId) {
+        const rider = await ctx.db.get(trip.assignedRiderId);
+        if (rider?.ownerId) ownerId = rider.ownerId;
+      }
+      if (ownerId) {
+        await ctx.db.patch(trip._id, { ownerId });
+        updated++;
+      } else {
+        skipped++;
+      }
     }
-    return await enrichTrips(ctx, all);
+    return { updated, skipped };
   },
 });
 
@@ -146,7 +202,12 @@ export const createTrip = mutation({
   },
   returns: v.id("trips"),
   handler: async (ctx, args) => {
+    const ownerId = await getAuthUserId(ctx);
+    if (!ownerId) throw new Error("Not authenticated");
+    await assertCanDispatch(ctx, ownerId);
+
     const tripId = await ctx.db.insert("trips", {
+      ownerId,
       customerId: args.customerId,
       pickupAddress: args.pickupAddress,
       pickupLat: args.pickupLat,
@@ -191,6 +252,14 @@ export const createTrip = mutation({
         isRead: false,
       });
       await sendPush(ctx, customer.userId, "Order Created 📦", msg);
+    }
+    // SMS the customer too (Business feature) — reaches them even without the app.
+    if (await isBusiness(ctx, ownerId)) {
+      await scheduleSms(
+        ctx,
+        await resolveCustomerPhone(ctx, customer),
+        "Velo: Your delivery has been created. We'll text you updates as your rider progresses."
+      );
     }
 
     return tripId;
@@ -245,6 +314,10 @@ export const updateStatus = mutation({
         isRead: false,
       });
       await sendPush(ctx, customer.userId, "Delivery Update 📦", msgMap[args.status]);
+    }
+    // SMS the status update to the customer's phone (Business feature; app-less customers included).
+    if (msgMap[args.status] && trip.ownerId && (await isBusiness(ctx, trip.ownerId))) {
+      await scheduleSms(ctx, await resolveCustomerPhone(ctx, customer), `Velo: ${msgMap[args.status]}`);
     }
 
     // Notify the business owner when their rider acts on a trip
@@ -333,7 +406,7 @@ export const saveDeliveryPhoto = mutation({
   },
 });
 
-async function enrichTrips(ctx: any, trips: any[]) {
+async function enrichTrips(ctx: any, trips: any[], opts?: { includeCustomerPhone?: boolean }) {
   const results = [];
   for (const trip of trips) {
     const customer = await ctx.db.get(trip.customerId);
@@ -353,7 +426,10 @@ async function enrichTrips(ctx: any, trips: any[]) {
     results.push({
       ...trip,
       customerName: customerProfile?.name ?? "Unknown",
-      // customerPhone intentionally omitted — riders must not see customer phone numbers
+      // customerPhone is exposed ONLY to owner-facing queries — riders must never see it.
+      customerPhone: opts?.includeCustomerPhone
+        ? (customer?.phone ?? customerProfile?.phone ?? null)
+        : undefined,
       riderName: riderProfile?.name ?? null,
       riderCurrentLat: rider?.currentLatitude ?? null,
       riderCurrentLng: rider?.currentLongitude ?? null,

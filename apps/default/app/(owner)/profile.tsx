@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
+import EditProfileModal from "../../components/EditProfileModal";
 
 const CARD_BG_LIGHT = "#F2EDE4";
 const AVATAR_COLORS = ["#1A2A3A", "#2A1A3A", "#1A3A2A", "#3A2A1A", "#1A1A3A"];
@@ -187,10 +188,12 @@ export default function OwnerProfile() {
   const styles = useMemo(() => createStyles(t), [t]);
   const router = useRouter();
   const { signOut } = useAuthActions();
+  const [editOpen, setEditOpen] = useState(false);
 
   const profile  = useQuery(api.userProfiles.getMyProfile);
   const riders   = useQuery(api.riders.listAll) ?? [];
   const payments = useQuery(api.payments.getSummaryByOwner);
+  const plan     = useQuery(api.subscriptions.getMyPlan);
 
   const toast = useToast();
   const confirm = useConfirm();
@@ -218,6 +221,7 @@ export default function OwnerProfile() {
     { key: "personal",  label: "Personal Details",         icon: "person-outline" as const,        highlight: false },
     { key: "business",  label: "Business Settings",        icon: "settings-outline" as const,      highlight: false },
     { key: "zones",     label: "Delivery Zones & Pricing", icon: "map-outline" as const,           highlight: false },
+    { key: "plans",     label: "Plan & Billing",           icon: "star-outline" as const,          highlight: false, badge: plan ? (plan.plan === "business" ? "Business" : "Free") : undefined },
     { key: "payments",  label: "Payment & Settlements",    icon: "cash-outline" as const,          highlight: true,  badge: "Next Step" },
     { key: "security",  label: "Security",                 icon: "shield-outline" as const,        highlight: false },
     { key: "support",   label: "Support",                  icon: "help-circle-outline" as const,   highlight: false },
@@ -226,6 +230,7 @@ export default function OwnerProfile() {
   function handleMenuPress(key: string) {
     if (key === "payments") { router.push("/(owner)/payments"); return; }
     if (key === "zones") { router.push("/(owner)/zones"); return; }
+    if (key === "plans") { router.push("/(owner)/plans"); return; }
     router.push(`/(owner)/profile-detail?type=${key}`);
   }
 
@@ -234,7 +239,7 @@ export default function OwnerProfile() {
       {/* Top bar */}
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
-          <Ionicons name="menu-outline" size={22} color="#FFFFFF" />
+          <Ionicons name="person-circle-outline" size={24} color="#FFFFFF" />
           <Text style={styles.topBarTitle}>Profile</Text>
         </View>
         <View style={[styles.topBarAvatar, { backgroundColor: avatarColor(name) }]}>
@@ -249,7 +254,7 @@ export default function OwnerProfile() {
             <View style={[styles.avatar, { backgroundColor: avatarColor(name) }]}>
               <Text style={styles.avatarInitials}>{initials}</Text>
             </View>
-            <TouchableOpacity style={styles.editBtn} onPress={() => router.push("/(owner)/profile-detail?type=personal")}>
+            <TouchableOpacity style={styles.editBtn} onPress={() => setEditOpen(true)}>
               <Ionicons name="pencil" size={15} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
@@ -323,6 +328,12 @@ export default function OwnerProfile() {
         </View>
       </ScrollView>
 
+      <EditProfileModal
+        visible={editOpen}
+        onClose={() => setEditOpen(false)}
+        initialName={profile?.name ?? ""}
+        initialPhone={profile?.phone ?? ""}
+      />
     </View>
   );
 

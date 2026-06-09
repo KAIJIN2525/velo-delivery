@@ -135,7 +135,7 @@ export default function ProfileDetailScreen() {
             <View style={styles.infoBox}>
               <Ionicons name="information-circle-outline" size={16} color={t.accentText} />
               <Text style={styles.infoText}>
-                To update your name or phone number, contact support. Profile edits will be available in the next update.
+                To update your name or phone number, tap the edit (pencil) icon on your profile.
               </Text>
             </View>
           </>

@@ -40,8 +40,8 @@ function createStyles(t: Theme) {
       alignItems: "center",
       marginBottom: 10,
     },
-    date: { fontSize: 12, color: t.textSecondary, fontWeight: "500" },
-    badge: { borderRadius: 100, paddingHorizontal: 9, paddingVertical: 4 },
+    date: { fontSize: 12, color: t.textSecondary, fontWeight: "500", flexShrink: 1 },
+    badge: { borderRadius: 100, paddingHorizontal: 9, paddingVertical: 4, flexShrink: 0, marginLeft: 8 },
     badgeText: { fontSize: 11, fontWeight: "700" },
     routeRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
     routeDot: { width: 8, height: 8, borderRadius: 4 },
@@ -129,14 +129,14 @@ export default function CustomerOrders() {
               </View>
               <View style={styles.routeRow}>
                 <View style={[styles.routeDot, { backgroundColor: t.success }]} />
-                <Text style={styles.routeText} numberOfLines={1}>
-                  {(trip.pickupAddress as string).substring(0, 30)}
+                <Text style={styles.routeText} numberOfLines={1} ellipsizeMode="tail">
+                  {trip.pickupAddress as string}
                 </Text>
               </View>
               <View style={styles.routeRow}>
                 <View style={[styles.routeDot, { backgroundColor: t.danger }]} />
-                <Text style={styles.routeText} numberOfLines={1}>
-                  {(trip.dropoffAddress as string).substring(0, 30)}
+                <Text style={styles.routeText} numberOfLines={1} ellipsizeMode="tail">
+                  {trip.dropoffAddress as string}
                 </Text>
               </View>
               {typeof trip.riderName === "string" && (

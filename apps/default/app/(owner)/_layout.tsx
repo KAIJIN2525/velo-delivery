@@ -1,12 +1,22 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useColorScheme, useWindowDimensions } from "react-native";
+import { useColorScheme, useWindowDimensions, View, ActivityIndicator } from "react-native";
+import { useRoleGuard } from "../../lib/useRoleGuard";
 
 export default function OwnerLayout() {
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const { width } = useWindowDimensions();
   const isMobile = width < 768;
+  const ready = useRoleGuard("owner");
+
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, backgroundColor: isDark ? "#000000" : "#FFFFFF", justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" color={isDark ? "#FFFFFF" : "#000000"} />
+      </View>
+    );
+  }
 
   const tabBarStyle = isMobile
     ? {
@@ -81,6 +91,7 @@ export default function OwnerLayout() {
       <Tabs.Screen name="profile-detail" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
       <Tabs.Screen name="zones" options={{ href: null }} />
+      <Tabs.Screen name="plans" options={{ href: null }} />
     </Tabs>
   );
 }

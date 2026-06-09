@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { Id } from "./_generated/dataModel";
+import { assertCanAddRider } from "./subscriptions";
 
 const INVITE_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
 
@@ -56,6 +57,9 @@ export const createInvite = mutation({
     if (!args.inviteeName.trim()) {
       throw new Error("Rider name is required to create an invite");
     }
+
+    // Free plan caps the fleet size.
+    await assertCanAddRider(ctx, ownerId);
 
     // Generate a unique code
     let code = generateCode();

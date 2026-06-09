@@ -101,6 +101,8 @@ export default defineSchema({
     actualDurationMinutes: v.optional(v.number()),
     notesToRider: v.optional(v.string()),
     deliveryPhotoId: v.optional(v.id("_storage")),
+    // ownerId of the business that created the dispatch — used for per-owner usage counts.
+    ownerId: v.optional(v.id("users")),
     // Pricing / payout
     deliveryZoneId: v.optional(v.id("deliveryZones")),
     riderFee: v.optional(v.number()),     // agreed rider pay (Naira) for this trip
@@ -108,7 +110,8 @@ export default defineSchema({
   })
     .index("by_status", ["status"])
     .index("by_customerId", ["customerId"])
-    .index("by_assignedRiderId", ["assignedRiderId"]),
+    .index("by_assignedRiderId", ["assignedRiderId"])
+    .index("by_ownerId", ["ownerId"]),
 
   notifications: defineTable({
     userId: v.id("users"),
@@ -157,4 +160,22 @@ export default defineSchema({
   })
     .index("by_ownerId", ["ownerId"])
     .index("by_riderId", ["riderId"]),
+
+  // One row per owner. Absent row (or expired period) means Free tier.
+  subscriptions: defineTable({
+    ownerId: v.id("users"),
+    plan: v.union(v.literal("free"), v.literal("business")),
+    currentPeriodEnd: v.optional(v.number()), // ms; Business is active while now < this
+    lastPaymentRef: v.optional(v.string()),
+  }).index("by_ownerId", ["ownerId"]),
+
+  // Paystack charges for plan upgrades (mirrors walletFundings).
+  subscriptionPayments: defineTable({
+    ownerId: v.id("users"),
+    reference: v.string(),
+    amount: v.number(), // Naira
+    status: v.union(v.literal("pending"), v.literal("success"), v.literal("failed")),
+  })
+    .index("by_reference", ["reference"])
+    .index("by_ownerId", ["ownerId"]),
 });

@@ -1,13 +1,23 @@
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useColorScheme } from "react-native";
+import { useColorScheme, View, ActivityIndicator } from "react-native";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { useRoleGuard } from "../../lib/useRoleGuard";
 
 export default function RiderLayout() {
   const scheme = useColorScheme();
   const isDark = scheme === "dark";
   const unreadCount = useQuery(api.notifications.unreadCount) ?? 0;
+  const ready = useRoleGuard("rider");
+
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, backgroundColor: isDark ? "#000000" : "#FFFFFF", justifyContent: "center", alignItems: "center" }}>
+        <ActivityIndicator size="large" color={isDark ? "#FFFFFF" : "#000000"} />
+      </View>
+    );
+  }
 
   return (
     <Tabs

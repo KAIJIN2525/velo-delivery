@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(./node_modules/.bin/tsc --noEmit)"
+      "Bash(./node_modules/.bin/tsc --noEmit)",
+      "PowerShell($env:PATH += \";C:\\\\Users\\\\USER\\\\.bun\\\\bin\"; cd \"c:\\\\Users\\\\USER\\\\Downloads\\\\Bloom-cargo-circuit\\\\packages\\\\backend\"; bunx tsc --noEmit; \"BACKEND EXIT: $LASTEXITCODE\"; cd \"c:\\\\Users\\\\USER\\\\Downloads\\\\Bloom-cargo-circuit\\\\apps\\\\default\"; bunx tsc --noEmit; \"APP EXIT: $LASTEXITCODE\")"
     ]
   }
 }

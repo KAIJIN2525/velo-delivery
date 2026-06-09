@@ -20,6 +20,7 @@ import PlacesInput from "../../components/PlacesInput";
 import { type RoutePoint } from "../../lib/googleMaps";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import { usePaywall } from "../../lib/plan";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
 let MapView: React.ComponentType<{ style?: object; region?: object; initialRegion?: object; mapType?: string; children?: React.ReactNode }> | null = null;
@@ -298,6 +299,7 @@ export default function NewTripScreen() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
   const toast = useToast();
+  const handlePaywall = usePaywall();
 
   const customers = useQuery(api.customers.listAll) ?? [];
   const availableRiders = useQuery(api.riders.listAvailable) ?? [];
@@ -410,6 +412,7 @@ export default function NewTripScreen() {
       setSelectedZoneId(null);
       setRoutePoints([]);
     } catch (e: unknown) {
+      if (await handlePaywall(e)) return;
       toast.error(e instanceof Error ? e.message : "Failed to dispatch trip");
     } finally {
       setLoading(false);
@@ -660,16 +663,6 @@ export default function NewTripScreen() {
             <Ionicons name="map-outline" size={36} color="rgba(255,255,255,0.25)" />
           </View>
         )}
-
-        <View style={styles.mapZoomControls}>
-          <TouchableOpacity style={[styles.mapZoomBtn, styles.mapZoomBtnTop]}>
-            <Text style={styles.mapZoomText}>+</Text>
-          </TouchableOpacity>
-          <View style={styles.mapZoomDivider} />
-          <TouchableOpacity style={[styles.mapZoomBtn, styles.mapZoomBtnBottom]}>
-            <Text style={styles.mapZoomText}>−</Text>
-          </TouchableOpacity>
-        </View>
       </View>
 
       {/* Est. Distance / Delivery */}
@@ -694,7 +687,6 @@ export default function NewTripScreen() {
             <Text style={[styles.tableHeaderText, styles.colRider]}>RIDER</Text>
             <Text style={[styles.tableHeaderText, styles.colStatus]}>STATUS</Text>
             <Text style={[styles.tableHeaderText, styles.colTime]}>TIME</Text>
-            <View style={styles.colAction} />
           </View>
 
           {recentTrips.length === 0 ? (
@@ -734,11 +726,6 @@ export default function NewTripScreen() {
                   </View>
                   <View style={styles.colTime}>
                     <Text style={styles.timeText}>{elapsed(trip._creationTime as number)}</Text>
-                  </View>
-                  <View style={styles.colAction}>
-                    <View style={styles.actionDot}>
-                      <Ionicons name="ellipsis-horizontal" size={14} color={t.textSecondary} />
-                    </View>
                   </View>
                 </View>
               );

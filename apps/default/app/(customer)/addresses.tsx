@@ -6,12 +6,12 @@ import {
   FlatList,
   TouchableOpacity,
   TextInput,
-  Alert,
 } from "react-native";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../../lib/theme";
+import { useToast } from "../../lib/toast";
 
 function createStyles(t: Theme) {
   return StyleSheet.create({
@@ -120,6 +120,7 @@ export default function CustomerAddresses() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
 
+  const toast = useToast();
   const customer = useQuery(api.customers.getMyCustomer);
   const updateAddresses = useMutation(api.customers.updateSavedAddresses);
   const updateDefault = useMutation(api.customers.updateDefaultAddress);
@@ -134,8 +135,9 @@ export default function CustomerAddresses() {
       await updateAddresses({ savedAddresses: [...addresses, newAddr.trim()] });
       setNewAddr("");
       setAdding(false);
+      toast.success("Address saved.");
     } catch {
-      Alert.alert("Error", "Failed to save address");
+      toast.error("Failed to save address.");
     }
   }
 
@@ -210,7 +212,7 @@ export default function CustomerAddresses() {
                     style={styles.setDefaultBtn}
                     onPress={() => {
                       updateDefault({ address: addr, latitude: 0, longitude: 0 });
-                      Alert.alert("Done", `"${addr}" is now your default`);
+                      toast.success(`"${addr}" is now your default.`);
                     }}
                   >
                     <Text style={styles.setDefaultText}>Set Default</Text>

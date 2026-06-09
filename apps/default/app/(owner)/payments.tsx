@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useQuery, useMutation, useAction } from "convex/react";
 import * as WebBrowser from "expo-web-browser";
+import * as Linking from "expo-linking";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -122,6 +123,28 @@ function createStyles(t: Theme) {
       paddingVertical: 12,
     },
     fundBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 14 },
+
+    // Upgrade banner (Free tier — wallet/auto-payouts locked)
+    upgradeBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      marginHorizontal: 16,
+      marginTop: 16,
+      backgroundColor: "#111111",
+      borderRadius: 16,
+      padding: 16,
+    },
+    upgradeBannerText: { flex: 1 },
+    upgradeBannerTitle: { color: "#FFFFFF", fontSize: 14, fontWeight: "800", marginBottom: 3 },
+    upgradeBannerSub: { color: "rgba(255,255,255,0.6)", fontSize: 12, lineHeight: 16 },
+    upgradeBannerBtn: {
+      backgroundColor: "rgba(255,255,255,0.15)",
+      borderRadius: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    upgradeBannerBtnText: { color: "#FFFFFF", fontWeight: "700", fontSize: 13 },
     modalSub: {
       fontSize: 14,
       color: t.textSecondary,
@@ -438,6 +461,8 @@ export default function PaymentsScreen() {
   const toast = useToast();
   const confirm = useConfirm();
 
+  const plan = useQuery(api.subscriptions.getMyPlan);
+  const isBusiness = plan?.plan === "business";
   const riders = useQuery(api.riders.listAll) ?? [];
   const paymentList = useQuery(api.payments.listByOwner) ?? [];
   const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
@@ -475,12 +500,14 @@ export default function PaymentsScreen() {
     }
     setFunding(true);
     try {
+      const returnUrl = Linking.createURL("(owner)/payments");
       const { authorizationUrl, reference } = await initializeFunding({
         amount: amt,
+        callbackUrl: returnUrl,
       });
-      // Open Paystack checkout. On web this is a separate tab we can't track,
-      // so we poll verify until Paystack confirms the payment.
-      WebBrowser.openBrowserAsync(authorizationUrl).catch(() => {});
+      // Open Paystack checkout. openAuthSessionAsync auto-closes the in-app browser
+      // when Paystack redirects back; we still poll verify to confirm the payment.
+      WebBrowser.openAuthSessionAsync(authorizationUrl, returnUrl).catch(() => {});
       toast.info("Complete payment in the Paystack window…");
 
       let credited = false;
@@ -522,6 +549,27 @@ export default function PaymentsScreen() {
   type Settlement = (typeof settlements)[number];
 
   async function settleRider(s: Settlement) {
+    // Free plan: automatic bank transfers are locked — record a manual settlement instead.
+    if (!isBusiness) {
+      const ok = await confirm({
+        title: `Mark ${s.riderName} as paid?`,
+        message: `Record ${naira(s.totalFee)} as paid for ${s.deliveryCount} delivery${s.deliveryCount > 1 ? "ies" : "y"} (e.g. you paid cash or via your bank app). Automatic transfers from a wallet are a Business feature.`,
+        confirmText: `Mark ${naira(s.totalFee)} paid`,
+        icon: "cash-outline",
+      });
+      if (!ok) return;
+      setPayingId(s.riderId);
+      try {
+        await payRider({ riderId: s.riderId, tripIds: s.tripIds, note: "Manual settlement" });
+        toast.success(`Marked ${naira(s.totalFee)} as paid to ${s.riderName}.`);
+      } catch (e: unknown) {
+        toast.error(e instanceof Error ? e.message : "Failed to record payment.");
+      } finally {
+        setPayingId(null);
+      }
+      return;
+    }
+
     const ok = await confirm({
       title: `Pay ${s.riderName}?`,
       message: `Transfer ${naira(s.totalFee)} to their bank for ${s.deliveryCount} delivery${s.deliveryCount > 1 ? "ies" : "y"}. Funds come from your wallet.`,
@@ -563,6 +611,29 @@ export default function PaymentsScreen() {
   async function handlePayAll() {
     if (settlements.length === 0) {
       toast.info("All riders are settled — nothing pending.");
+      return;
+    }
+    // Free plan: record manual settlements (no wallet / auto transfers).
+    if (!isBusiness) {
+      const ok = await confirm({
+        title: "Mark all as paid?",
+        message: `Record ${naira(displayTotal)} as paid across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}. Automatic bank transfers are a Business feature.`,
+        confirmText: `Mark ${naira(displayTotal)} paid`,
+        icon: "cash-outline",
+      });
+      if (!ok) return;
+      setPayingId("all");
+      let failed = 0;
+      for (const s of settlements) {
+        try {
+          await payRider({ riderId: s.riderId, tripIds: s.tripIds, note: "Manual settlement" });
+        } catch {
+          failed++;
+        }
+      }
+      setPayingId(null);
+      if (failed === 0) toast.success(`Marked ${naira(displayTotal)} as paid across ${settlements.length} rider${settlements.length > 1 ? "s" : ""}.`);
+      else toast.info(`${settlements.length - failed} recorded, ${failed} skipped.`);
       return;
     }
     if (balance < displayTotal) {
@@ -631,23 +702,41 @@ export default function PaymentsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* ── Wallet balance ── */}
-        <View style={styles.walletCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.walletLabel}>WALLET BALANCE</Text>
-            <Text style={styles.walletBalance}>
-              {NAIRA}
-              {balance.toLocaleString("en")}
-            </Text>
+        {/* ── Wallet balance (Business) / Upgrade banner (Free) ── */}
+        {isBusiness ? (
+          <View style={styles.walletCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.walletLabel}>WALLET BALANCE</Text>
+              <Text style={styles.walletBalance}>
+                {NAIRA}
+                {balance.toLocaleString("en")}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.fundBtn}
+              onPress={() => setShowFund(true)}
+            >
+              <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
+              <Text style={styles.fundBtnText}>Fund</Text>
+            </TouchableOpacity>
           </View>
-          <TouchableOpacity
-            style={styles.fundBtn}
-            onPress={() => setShowFund(true)}
-          >
-            <Ionicons name="add-circle-outline" size={16} color="#FFFFFF" />
-            <Text style={styles.fundBtnText}>Fund</Text>
-          </TouchableOpacity>
-        </View>
+        ) : (
+          <View style={styles.upgradeBanner}>
+            <Ionicons name="wallet-outline" size={24} color="#FFFFFF" />
+            <View style={styles.upgradeBannerText}>
+              <Text style={styles.upgradeBannerTitle}>Wallet & automatic payouts</Text>
+              <Text style={styles.upgradeBannerSub}>
+                Upgrade to Business to fund a wallet and pay riders to their banks automatically. You can still mark settlements as paid manually.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.upgradeBannerBtn}
+              onPress={() => router.push("/(owner)/plans")}
+            >
+              <Text style={styles.upgradeBannerBtnText}>Upgrade</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* ── Hero card ── */}
         <View style={styles.heroCard}>
@@ -672,13 +761,6 @@ export default function PaymentsScreen() {
                 <Text style={styles.heroPayBtnText}>Pay All Riders</Text>
               </>
             )}
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.heroExportBtn}
-            onPress={() => toast.info("Report export coming soon.")}
-          >
-            <Ionicons name="download-outline" size={16} color={t.text} />
-            <Text style={styles.heroExportBtnText}>Export Report</Text>
           </TouchableOpacity>
         </View>
 
@@ -706,10 +788,6 @@ export default function PaymentsScreen() {
         {/* ── Pending Settlements ── */}
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Pending Settlements</Text>
-          <View style={styles.sectionAction}>
-            <Ionicons name="filter-outline" size={14} color={t.textSecondary} />
-            <Text style={styles.sectionActionText}>Filter by status</Text>
-          </View>
         </View>
 
         {settlements.length === 0 ? (
@@ -766,10 +844,6 @@ export default function PaymentsScreen() {
         {/* ── Settlement History ── */}
         <View style={styles.sectionRow}>
           <Text style={styles.sectionTitle}>Settlement History</Text>
-          <TouchableOpacity style={styles.sectionAction}>
-            <Text style={styles.sectionActionText}>View All History</Text>
-            <Ionicons name="arrow-forward" size={13} color={t.textSecondary} />
-          </TouchableOpacity>
         </View>
 
         <View style={styles.historyTable}>

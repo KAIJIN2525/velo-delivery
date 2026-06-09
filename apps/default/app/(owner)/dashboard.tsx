@@ -51,6 +51,13 @@ function createStyles(t: Theme) {
     },
     topBarLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
     topBarBrand: { color: "#FFFFFF", fontSize: 16, fontWeight: "900", letterSpacing: 1 },
+    planChip: {
+      flexDirection: "row", alignItems: "center", gap: 4,
+      paddingHorizontal: 8, paddingVertical: 3, borderRadius: 100, marginLeft: 4,
+    },
+    planChipFree: { backgroundColor: "rgba(255,255,255,0.15)" },
+    planChipBusiness: { backgroundColor: "#FACC15" },
+    planChipText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.4 },
     topBarRight: { flexDirection: "row", alignItems: "center", gap: 14 },
     topBarName: { color: "#FFFFFF", fontSize: 14, fontWeight: "500" },
     bellBtn: { position: "relative", padding: 2 },
@@ -219,13 +226,16 @@ export default function OwnerDashboard() {
   const riders     = useQuery(api.riders.listAll) ?? [];
   const allTrips   = useQuery(api.trips.listAll) ?? [];
   const profile    = useQuery(api.userProfiles.getMyProfile);
-  const payments   = useQuery(api.payments.getSummaryByOwner);
   const unreadCount = useQuery(api.notifications.unreadCount) ?? 0;
+  const plan        = useQuery(api.subscriptions.getMyPlan);
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const todayTs = today.getTime();
   const todayTrips = allTrips.filter((t: Record<string, unknown>) => (t._creationTime as number) >= todayTs);
   const completed  = todayTrips.filter((t: Record<string, unknown>) => t.status === "delivered");
+  const inProgress = allTrips.filter((t: Record<string, unknown>) =>
+    ["pending", "assigned", "picked_up", "in_transit"].includes(t.status as string)
+  );
   const activeRiders = riders.filter((r) => r.status !== "offline" && r.isActive);
   const locatedRiders = riders.filter((r) => r.isActive && r.currentLatitude && r.currentLongitude);
 
@@ -260,10 +270,6 @@ export default function OwnerDashboard() {
     weekday: undefined, year: "numeric", month: "long", day: "numeric",
   });
 
-  const revenueStr = payments
-    ? `$${payments.totalPaid.toLocaleString("en", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
-    : "—";
-
   const content = (
     <ScrollView style={styles.main} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
 
@@ -272,6 +278,21 @@ export default function OwnerDashboard() {
         <View style={styles.topBarLeft}>
           <Ionicons name="bus-outline" size={20} color="#FFFFFF" />
           <Text style={styles.topBarBrand}>VELO</Text>
+          {plan && (
+            <TouchableOpacity
+              style={[styles.planChip, plan.plan === "business" ? styles.planChipBusiness : styles.planChipFree]}
+              onPress={() => router.push("/(owner)/plans")}
+            >
+              <Ionicons
+                name={plan.plan === "business" ? "star" : "leaf-outline"}
+                size={10}
+                color={plan.plan === "business" ? "#000000" : "#FFFFFF"}
+              />
+              <Text style={[styles.planChipText, { color: plan.plan === "business" ? "#000000" : "#FFFFFF" }]}>
+                {plan.plan === "business" ? "BUSINESS" : "FREE"}
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
         <View style={styles.topBarRight}>
           <TouchableOpacity style={styles.bellBtn} onPress={() => router.push("/(owner)/notifications")}>
@@ -299,8 +320,8 @@ export default function OwnerDashboard() {
         {[
           { label: "ACTIVE RIDERS", value: String(activeRiders.length), icon: "bicycle-outline" as const, large: true },
           { label: "TODAY'S TRIPS",  value: String(todayTrips.length),  icon: "swap-vertical-outline" as const, large: true },
+          { label: "IN PROGRESS",    value: String(inProgress.length),  icon: "navigate-outline" as const, large: true },
           { label: "COMPLETED",      value: String(completed.length),   icon: "checkmark-circle-outline" as const, large: true },
-          { label: "REVENUE",        value: revenueStr,                  icon: "cash-outline" as const, large: false },
         ].map((s) => (
           <View key={s.label} style={styles.statCard}>
             <View style={styles.statCardTop}>
