@@ -298,59 +298,83 @@ export const updateStatus = mutation({
     await ctx.db.patch(args.tripId, updates);
 
     const customer = await ctx.db.get(trip.customerId);
-    const msgMap: Record<string, string> = {
-      assigned: "A rider accepted your delivery! Open Track to see their live location and ETA.",
-      picked_up: "Your package has been picked up and is on its way!",
-      in_transit: "Your rider is en route — track their live location on the map.",
-      delivered: "Your package has been delivered. Thank you!",
-      cancelled: "Your trip was cancelled.",
+
+    // Rider details for richer, ride-hailing-style notifications (name · vehicle · plate).
+    const rider = trip.assignedRiderId ? await ctx.db.get(trip.assignedRiderId) : null;
+    const riderProfile = rider
+      ? await ctx.db
+          .query("userProfiles")
+          .withIndex("by_userId", (q) => q.eq("userId", rider.userId))
+          .first()
+      : null;
+    const riderName = riderProfile?.name ?? "Your rider";
+    const vehicle = rider ? rider.vehicleType.charAt(0).toUpperCase() + rider.vehicleType.slice(1) : "";
+    const ride = rider ? `${vehicle}${rider.licensePlate ? ` · ${rider.licensePlate}` : ""}` : "";
+    const dropoff = trip.dropoffAddress;
+
+    // Customer-facing copy: a title + a body, modeled on ride-hailing updates.
+    const custMsg: Record<string, { title: string; body: string }> = {
+      assigned: {
+        title: "Rider on the way 🛵",
+        body: `${riderName} accepted your delivery${ride ? ` — ${ride}` : ""}. Track their live location in the app.`,
+      },
+      picked_up: {
+        title: "Package picked up 📦",
+        body: `${riderName} has your package and is heading to ${dropoff}.`,
+      },
+      in_transit: {
+        title: "On the way 🛵",
+        body: `${riderName} is en route to ${dropoff}. Follow along live in the app.`,
+      },
+      delivered: {
+        title: "Delivered ✅",
+        body: "Your package has arrived. Thanks for choosing Velo!",
+      },
+      cancelled: {
+        title: "Trip cancelled",
+        body: "Your delivery was cancelled. Reach out if you have any questions.",
+      },
     };
-    if (customer && customer.userId && msgMap[args.status]) {
+
+    const cm = custMsg[args.status];
+    if (customer && customer.userId && cm) {
       await ctx.db.insert("notifications", {
         userId: customer.userId,
         tripId: args.tripId,
         type: "status_update",
-        message: msgMap[args.status],
+        message: cm.body,
         isRead: false,
       });
-      await sendPush(ctx, customer.userId, "Delivery Update 📦", msgMap[args.status]);
+      await sendPush(ctx, customer.userId, cm.title, cm.body);
     }
     // SMS the status update to the customer's phone (Business feature; app-less customers included).
-    if (msgMap[args.status] && trip.ownerId && (await isBusiness(ctx, trip.ownerId))) {
-      await scheduleSms(ctx, await resolveCustomerPhone(ctx, customer), `Velo: ${msgMap[args.status]}`);
+    if (cm && trip.ownerId && (await isBusiness(ctx, trip.ownerId))) {
+      await scheduleSms(ctx, await resolveCustomerPhone(ctx, customer), `Velo: ${cm.body}`);
     }
 
     // Notify the business owner when their rider acts on a trip
-    if (trip.assignedRiderId) {
-      const rider = await ctx.db.get(trip.assignedRiderId);
-      if (rider && rider.ownerId) {
-        const riderProfile = await ctx.db
-          .query("userProfiles")
-          .withIndex("by_userId", (q) => q.eq("userId", rider.userId))
-          .first();
-        const riderName = riderProfile?.name ?? "Your rider";
-        const custName = customer
-          ? (customer.userId
-              ? (await ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", customer.userId!)).first())?.name ?? "customer"
-              : customer.name ?? "customer")
-          : "customer";
-        const ownerMsgMap: Record<string, string> = {
-          assigned: `${riderName} accepted the trip to ${custName}.`,
-          picked_up: `${riderName} picked up the package for ${custName}.`,
-          in_transit: `${riderName} is on the way to ${custName}.`,
-          delivered: `${riderName} delivered the package to ${custName}.`,
-          cancelled: `${riderName} declined/cancelled the trip to ${custName}.`,
-        };
-        if (ownerMsgMap[args.status]) {
-          await ctx.db.insert("notifications", {
-            userId: rider.ownerId,
-            tripId: args.tripId,
-            type: "status_update",
-            message: ownerMsgMap[args.status],
-            isRead: false,
-          });
-          await sendPush(ctx, rider.ownerId, "Fleet Update 🚚", ownerMsgMap[args.status]);
-        }
+    if (rider && rider.ownerId) {
+      const custName = customer
+        ? (customer.userId
+            ? (await ctx.db.query("userProfiles").withIndex("by_userId", (q) => q.eq("userId", customer.userId!)).first())?.name ?? "customer"
+            : customer.name ?? "customer")
+        : "customer";
+      const ownerMsgMap: Record<string, string> = {
+        assigned: `${riderName} accepted the trip to ${custName}.`,
+        picked_up: `${riderName} picked up the package for ${custName}.`,
+        in_transit: `${riderName} is on the way to ${custName}.`,
+        delivered: `${riderName} delivered the package to ${custName}.`,
+        cancelled: `${riderName} declined/cancelled the trip to ${custName}.`,
+      };
+      if (ownerMsgMap[args.status]) {
+        await ctx.db.insert("notifications", {
+          userId: rider.ownerId,
+          tripId: args.tripId,
+          type: "status_update",
+          message: ownerMsgMap[args.status],
+          isRead: false,
+        });
+        await sendPush(ctx, rider.ownerId, "Fleet Update 🚚", ownerMsgMap[args.status]);
       }
     }
 
