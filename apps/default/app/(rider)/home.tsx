@@ -18,6 +18,7 @@ import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
 import { useRouter } from "expo-router";
+import { startBackgroundLocation, stopBackgroundLocation, cacheLocationToken } from "../../lib/locationTracking";
 
 // Straight-line distance in km between two coordinates
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
@@ -332,6 +333,7 @@ export default function RiderHome() {
   const updateStatus    = useMutation(api.trips.updateStatus);
   const updateLocation  = useMutation(api.riders.updateLocation);
   const setRiderStatus  = useMutation(api.riders.updateStatus);
+  const getMyLocationToken = useMutation(api.riders.getMyLocationToken);
   const generateUploadUrl = useMutation(api.storage.generateUploadUrl);
   const saveDeliveryPhoto = useMutation(api.trips.saveDeliveryPhoto);
   const confirm = useConfirm();
@@ -356,6 +358,17 @@ export default function RiderHome() {
     startTracking();
     return () => { sub?.remove(); };
   }, []);
+
+  // Background location: track only while online (works with the app closed).
+  useEffect(() => {
+    if (Platform.OS === "web" || !rider) return;
+    (async () => {
+      const token = await getMyLocationToken({}).catch(() => null);
+      if (token) await cacheLocationToken(token);
+      if (rider.status === "available") await startBackgroundLocation();
+      else await stopBackgroundLocation();
+    })();
+  }, [rider?.status]);
 
   async function handleAction(tripId: string, action: string) {
     try {

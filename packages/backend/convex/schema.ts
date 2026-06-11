@@ -38,10 +38,14 @@ export default defineSchema({
     accountNumber: v.optional(v.string()),
     accountName: v.optional(v.string()),
     recipientCode: v.optional(v.string()), // Paystack transfer recipient
+    // Secret token used by the rider's background location task to post GPS
+    // without a full auth session (headless task can't carry the user's session).
+    locationToken: v.optional(v.string()),
   })
     .index("by_userId", ["userId"])
     .index("by_status", ["status"])
-    .index("by_ownerId", ["ownerId"]),
+    .index("by_ownerId", ["ownerId"])
+    .index("by_locationToken", ["locationToken"]),
 
   fleetInvites: defineTable({
     ownerId: v.id("users"),

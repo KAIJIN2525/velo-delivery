@@ -137,6 +137,52 @@ export const updateLocation = mutation({
   },
 });
 
+/**
+ * Returns (creating if needed) this rider's location token. The rider's device
+ * stores it and the background location task uses it to post GPS without a
+ * full auth session.
+ */
+export const getMyLocationToken = mutation({
+  args: {},
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return null;
+    const rider = await ctx.db
+      .query("riders")
+      .withIndex("by_userId", (q) => q.eq("userId", userId))
+      .first();
+    if (!rider) return null;
+    if (rider.locationToken) return rider.locationToken;
+    const token = crypto.randomUUID();
+    await ctx.db.patch(rider._id, { locationToken: token });
+    return token;
+  },
+});
+
+/**
+ * Update a rider's location using their location token (no auth session needed).
+ * Called by the background location task. Scoped to location only — a leaked
+ * token can at most spoof one rider's position.
+ */
+export const updateLocationByToken = mutation({
+  args: { token: v.string(), latitude: v.number(), longitude: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (!args.token) return null;
+    const rider = await ctx.db
+      .query("riders")
+      .withIndex("by_locationToken", (q) => q.eq("locationToken", args.token))
+      .first();
+    if (!rider) return null;
+    await ctx.db.patch(rider._id, {
+      currentLatitude: args.latitude,
+      currentLongitude: args.longitude,
+    });
+    return null;
+  },
+});
+
 export const toggleActive = mutation({
   args: { riderId: v.id("riders"), isActive: v.boolean() },
   returns: v.null(),
