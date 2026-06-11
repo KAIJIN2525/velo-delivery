@@ -23,7 +23,8 @@
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://energized-viper-296.convex.cloud"
+        "EXPO_PUBLIC_CONVEX_URL": "https://energized-viper-296.convex.cloud",
+        "EXPO_PUBLIC_ENABLE_PUSH": "true"
       }
     },
     "production": {
@@ -31,7 +32,8 @@
       "distribution": "store",
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_CONVEX_URL": "https://lovely-peccary-958.convex.cloud"
+        "EXPO_PUBLIC_CONVEX_URL": "https://lovely-peccary-958.convex.cloud",
+        "EXPO_PUBLIC_ENABLE_PUSH": "true"
       }
     }
   },

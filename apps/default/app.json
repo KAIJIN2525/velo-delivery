@@ -23,6 +23,7 @@
     },
     "android": {
       "package": "app.velodelivery",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "foregroundImage": "../../assets/images/adaptive-icon.png",
         "backgroundColor": "#2563EB"

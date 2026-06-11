@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "539133786272",
+    "project_id": "velo-587aa",
+    "storage_bucket": "velo-587aa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:539133786272:android:ac5e782db793f9dfc731c5",
+        "android_client_info": {
+          "package_name": "app.velodelivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdI2HEN4afioWzxNEWukIGFgwUxrqfOhQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
