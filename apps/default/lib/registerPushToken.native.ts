@@ -17,7 +17,13 @@ Notifications.setNotificationHandler({
  * Requests permission and returns this device's Expo push token,
  * or null if unavailable (simulator or denied permission).
  */
+// Remote push needs FCM credentials on the Android build. Until those are set up,
+// calling getExpoPushTokenAsync() can hard-crash the native layer (uncatchable in JS),
+// so we keep it OFF by default and flip EXPO_PUBLIC_ENABLE_PUSH=true once FCM is wired.
+const PUSH_ENABLED = process.env.EXPO_PUBLIC_ENABLE_PUSH === "true";
+
 export async function getExpoPushToken(): Promise<string | null> {
+  if (!PUSH_ENABLED) return null; // FCM not configured yet — skip remote push registration
   if (!Device.isDevice) return null; // simulators can't receive push
 
   try {
