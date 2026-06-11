@@ -38,12 +38,7 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_LOCATION",
         "android.permission.RECORD_AUDIO"
-      ],
-      "config": {
-        "googleMaps": {
-          "apiKey": "AIzaSyB9vSdmhic2bQvCdGuvCYc65GzGjVfiuco"
-        }
-      }
+      ]
     },
     "web": {
       "bundler": "metro",
@@ -91,7 +86,8 @@
       [
         "react-native-maps",
         {
-          "googleMapsApiKey": "AIzaSyB9vSdmhic2bQvCdGuvCYc65GzGjVfiuco"
+          "androidGoogleMapsApiKey": "AIzaSyB9vSdmhic2bQvCdGuvCYc65GzGjVfiuco",
+          "iosGoogleMapsApiKey": "AIzaSyB9vSdmhic2bQvCdGuvCYc65GzGjVfiuco"
         }
       ],
       [
