@@ -24,6 +24,7 @@ let MapView: React.ComponentType<{
   children?: React.ReactNode;
   showsUserLocation?: boolean;
   customMapStyle?: object[];
+  mapPadding?: { top?: number; right?: number; bottom?: number; left?: number };
 }> | null = null;
 let Marker: React.ComponentType<{
   coordinate: { latitude: number; longitude: number };
@@ -540,6 +541,7 @@ function LiveMap({
         region={region}
         initialRegion={region}
         customMapStyle={CUSTOMER_MAP_STYLE}
+        mapPadding={{ top: 0, right: 0, bottom: 40, left: 8 }}
       >
         {/* Dashed route line: rider → dropoff */}
         {hasRiderGPS && hasDestCoords && Polyline && (

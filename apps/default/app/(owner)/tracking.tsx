@@ -24,6 +24,7 @@ let MapView: React.ComponentType<{
   initialRegion?: object;
   customMapStyle?: object[];
   onPress?: () => void;
+  mapPadding?: { top?: number; right?: number; bottom?: number; left?: number };
   children?: React.ReactNode;
 }> | null = null;
 let Marker: React.ComponentType<{
@@ -269,6 +270,7 @@ export default function TrackingScreen() {
           style={styles.map}
           region={region}
           customMapStyle={VELO_MAP_STYLE}
+          mapPadding={{ top: 0, right: 0, bottom: 28, left: 8 }}
           onPress={() => { setSelectedRider(null); setShowList(false); }}
         >
           {/* Route line to dropoff for each busy rider (if trip coords available) */}
