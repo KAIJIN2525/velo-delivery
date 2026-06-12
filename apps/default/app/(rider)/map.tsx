@@ -7,6 +7,7 @@ import {
   Platform,
 } from "react-native";
 import { useQuery, useAction } from "convex/react";
+import { useLocalSearchParams } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../../lib/theme";
@@ -135,8 +136,11 @@ export default function RiderMapScreen() {
   const activeTrip = useQuery(api.trips.getMyActiveRiderTrip);
   const rider = useQuery(api.riders.getMyRider);
   const getDirections = useAction(api.maps.getDirections);
+  // NAVIGATE buttons on the rider home land here with ?focus=pickup|dropoff
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
 
   const mapRef = useRef<any>(null);
+  const focusedOnce = useRef(false);
   const [routePoints, setRoutePoints] = useState<{ latitude: number; longitude: number }[]>([]);
 
   const riderLat = rider?.currentLatitude ?? null;
@@ -167,17 +171,39 @@ export default function RiderMapScreen() {
     // Re-route when the leg changes or the rider has moved meaningfully
   }, [destLat, destLng, hasGPS, Math.round((riderLat ?? 0) * 500), Math.round((riderLng ?? 0) * 500)]);
 
-  // Camera follows the rider
+  // Camera follows the rider only while idle — with an active trip the camera
+  // fits the route instead, so GPS updates don't fight the view.
   useEffect(() => {
-    if (!mapRef.current || !hasGPS) return;
+    if (!mapRef.current || !hasGPS || activeTrip) return;
     mapRef.current.animateToRegion(
       { latitude: riderLat!, longitude: riderLng!, latitudeDelta: 0.03, longitudeDelta: 0.03 },
       800
     );
-  }, [riderLat, riderLng]);
+  }, [riderLat, riderLng, !!activeTrip]);
+
+  // Fit the whole current leg (Uber-style) whenever the route updates
+  useEffect(() => {
+    if (!mapRef.current || routePoints.length < 2 || focusedOnce.current) return;
+    mapRef.current.fitToCoordinates(routePoints, {
+      edgePadding: { top: 60, right: 60, bottom: 60, left: 60 },
+      animated: true,
+    });
+  }, [routePoints]);
+
+  // Honor ?focus=pickup|dropoff from the NAVIGATE buttons (once per visit)
+  useEffect(() => {
+    if (!activeTrip || !focus || focusedOnce.current) return;
+    const lat = (focus === "dropoff" ? activeTrip.dropoffLat : activeTrip.pickupLat) as number;
+    const lng = (focus === "dropoff" ? activeTrip.dropoffLng : activeTrip.pickupLng) as number;
+    if (!lat || !lng) return;
+    focusedOnce.current = true;
+    // Slight delay so the MapView is mounted before we move the camera
+    setTimeout(() => focusOn(lat, lng), 400);
+  }, [focus, activeTrip?._id]);
 
   function focusOn(lat?: number | null, lng?: number | null) {
     if (!mapRef.current || !lat || !lng) return;
+    focusedOnce.current = true; // user picked a spot — don't auto-refit over it
     mapRef.current.animateToRegion(
       { latitude: lat, longitude: lng, latitudeDelta: 0.02, longitudeDelta: 0.02 },
       600

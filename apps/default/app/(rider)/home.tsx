@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Platform,
-  Linking,
 } from "react-native";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -427,12 +426,9 @@ export default function RiderHome() {
     } finally { setUploadingId(null); }
   }
 
-  function openMaps(address: string) {
-    const enc = encodeURIComponent(address);
-    const url = Platform.OS === "ios"
-      ? `maps://maps.apple.com/?daddr=${enc}`
-      : `https://maps.google.com/?daddr=${enc}`;
-    void Linking.openURL(url);
+  // Navigate inside our own map screen — never hand off to an external maps app.
+  function openMaps(focus: "pickup" | "dropoff") {
+    router.push(`/(rider)/map?focus=${focus}`);
   }
 
   if (rider === undefined) {
@@ -525,7 +521,7 @@ export default function RiderHome() {
             <View style={styles.locationContent}>
               <Text style={styles.locationLabel}>PICKUP</Text>
               <Text style={styles.locationAddress} numberOfLines={2}>{trip.pickupAddress as string}</Text>
-              <TouchableOpacity style={styles.navigateBtn} onPress={() => openMaps(trip.pickupAddress as string)}>
+              <TouchableOpacity style={styles.navigateBtn} onPress={() => openMaps("pickup")}>
                 <Ionicons name="navigate-outline" size={13} color="#FFFFFF" />
                 <Text style={styles.navigateBtnText}>NAVIGATE</Text>
               </TouchableOpacity>
@@ -544,7 +540,7 @@ export default function RiderHome() {
             <View style={styles.locationContent}>
               <Text style={styles.locationLabel}>DROPOFF</Text>
               <Text style={styles.locationAddress} numberOfLines={2}>{trip.dropoffAddress as string}</Text>
-              <TouchableOpacity style={styles.navigateBtn} onPress={() => openMaps(trip.dropoffAddress as string)}>
+              <TouchableOpacity style={styles.navigateBtn} onPress={() => openMaps("dropoff")}>
                 <Ionicons name="send-outline" size={13} color="#FFFFFF" />
                 <Text style={styles.navigateBtnText}>NAVIGATE</Text>
               </TouchableOpacity>
