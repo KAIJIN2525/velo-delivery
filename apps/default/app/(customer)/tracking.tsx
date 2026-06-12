@@ -481,6 +481,55 @@ const CUSTOMER_MAP_STYLE = [
   { featureType: "transit", stylers: [{ visibility: "off" }] },
 ];
 
+/**
+ * Rider marker that glides smoothly between GPS updates (Uber-style) instead of
+ * jumping. Uses plain Animated + a listener (no native AnimatedRegion), so it's
+ * architecture-safe; re-renders are isolated to this component, not the MapView.
+ */
+function AnimatedRiderMarker({
+  latitude,
+  longitude,
+  title,
+  description,
+}: {
+  latitude: number;
+  longitude: number;
+  title?: string;
+  description?: string;
+}) {
+  const animLat = useRef(new Animated.Value(latitude)).current;
+  const animLng = useRef(new Animated.Value(longitude)).current;
+  const [pos, setPos] = useState({ latitude, longitude });
+  const seeded = useRef(false);
+
+  useEffect(() => {
+    const idLat = animLat.addListener(({ value }) => setPos((p) => ({ ...p, latitude: value })));
+    const idLng = animLng.addListener(({ value }) => setPos((p) => ({ ...p, longitude: value })));
+    return () => {
+      animLat.removeListener(idLat);
+      animLng.removeListener(idLng);
+    };
+  }, [animLat, animLng]);
+
+  useEffect(() => {
+    if (!seeded.current) {
+      seeded.current = true;
+      animLat.setValue(latitude);
+      animLng.setValue(longitude);
+      setPos({ latitude, longitude });
+      return;
+    }
+    Animated.timing(animLat, { toValue: latitude, duration: 1200, useNativeDriver: false }).start();
+    Animated.timing(animLng, { toValue: longitude, duration: 1200, useNativeDriver: false }).start();
+  }, [latitude, longitude, animLat, animLng]);
+
+  const M = Marker;
+  if (!M) return null;
+  return (
+    <M coordinate={pos} title={title} description={description} pinColor="#2563EB" anchor={{ x: 0.5, y: 0.5 }} />
+  );
+}
+
 function LiveMap({
   trip,
   t,
@@ -555,13 +604,13 @@ function LiveMap({
             lineDashPattern={[10, 5]}
           />
         )}
-        {/* Rider's current position */}
+        {/* Rider's current position — glides smoothly between GPS updates */}
         {hasRiderGPS && (
-          <Marker
-            coordinate={{ latitude: riderLat!, longitude: riderLng! }}
+          <AnimatedRiderMarker
+            latitude={riderLat!}
+            longitude={riderLng!}
             title="Your Rider"
             description={`${trip.riderVehicle as string} · ${trip.riderName as string}`}
-            pinColor="#2563EB"
           />
         )}
         {/* Dropoff destination */}
