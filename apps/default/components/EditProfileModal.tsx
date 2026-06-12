@@ -13,6 +13,7 @@ import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../lib/theme";
 import { useToast } from "../lib/toast";
+import ModalOverlay from "./ModalOverlay";
 
 function createStyles(t: Theme) {
   return StyleSheet.create({
@@ -90,7 +91,7 @@ export default function EditProfileModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
+      <ModalOverlay style={styles.overlay}>
         <View style={styles.card}>
           <View style={styles.handle} />
           <View style={styles.headerRow}>
@@ -123,7 +124,7 @@ export default function EditProfileModal({
             {saving ? <ActivityIndicator color={t.bg} /> : <Text style={styles.saveBtnText}>Save Changes</Text>}
           </TouchableOpacity>
         </View>
-      </View>
+      </ModalOverlay>
     </Modal>
   );
 }

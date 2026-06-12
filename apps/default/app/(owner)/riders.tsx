@@ -22,6 +22,7 @@ import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
 import { usePaywall } from "../../lib/plan";
+import ModalOverlay from "../../components/ModalOverlay";
 
 const PAY_CURRENCIES = ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"];
 
@@ -561,7 +562,7 @@ export default function RidersScreen() {
 
       {/* Invite modal */}
       <Modal visible={showInvite} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <ModalOverlay style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
             {generatedCode ? (
@@ -619,12 +620,12 @@ export default function RidersScreen() {
               </>
             )}
           </View>
-        </View>
+        </ModalOverlay>
       </Modal>
 
       {/* Pay modal (pencil icon) */}
       <Modal visible={!!payRider} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <ModalOverlay style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
             <Text style={styles.payModalTitle}>Pay Rider</Text>
@@ -676,7 +677,7 @@ export default function RidersScreen() {
               <Text style={styles.modalCancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ModalOverlay>
       </Modal>
     </View>
   );

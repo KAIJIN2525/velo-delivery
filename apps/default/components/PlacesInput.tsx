@@ -72,11 +72,13 @@ export default function PlacesInput({
     setSuggestions([]);
     onChangeText(suggestion.description);
 
-    // Fetch the actual coordinates for this place
+    // Fetch the actual coordinates for this place. Keep the suggestion text the
+    // user tapped as the display address — Google's formatted_address can be a
+    // shorter/different string (e.g. just "Thomas") which looks truncated.
     try {
       const details = await getPlaceDetails({ placeId: suggestion.placeId });
       if (details) {
-        onPlaceSelected(details.formattedAddress, details.lat, details.lng);
+        onPlaceSelected(suggestion.description, details.lat, details.lng);
         return;
       }
     } catch {

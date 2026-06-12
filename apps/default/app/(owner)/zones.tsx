@@ -20,6 +20,7 @@ import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
 import { usePaywall } from "../../lib/plan";
+import ModalOverlay from "../../components/ModalOverlay";
 
 function createStyles(t: Theme) {
   const isLight = t.bg === "#FFFFFF";
@@ -253,7 +254,7 @@ export default function ZonesScreen() {
 
       {/* Add / Edit modal */}
       <Modal visible={modalOpen} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <ModalOverlay style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>{editTarget ? "Edit Zone" : "Add Delivery Zone"}</Text>
@@ -294,7 +295,7 @@ export default function ZonesScreen() {
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ModalOverlay>
       </Modal>
     </View>
   );

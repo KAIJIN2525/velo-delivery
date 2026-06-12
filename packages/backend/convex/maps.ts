@@ -119,6 +119,48 @@ export const getDirections = action({
   },
 });
 
+/**
+ * Like getDirections, but also returns the real road distance and Google's
+ * drive-time estimate (for ETA display). Kept separate so older installed
+ * builds calling getDirections keep working.
+ */
+export const getRoute = action({
+  args: {
+    originLat: v.number(),
+    originLng: v.number(),
+    destLat: v.number(),
+    destLng: v.number(),
+  },
+  returns: v.union(
+    v.object({
+      points: v.array(v.object({ latitude: v.number(), longitude: v.number() })),
+      distanceKm: v.number(),
+      durationMinutes: v.number(),
+    }),
+    v.null()
+  ),
+  handler: async (_ctx, { originLat, originLng, destLat, destLng }) => {
+    if (!originLat || !originLng || !destLat || !destLng) return null;
+    const url =
+      `https://maps.googleapis.com/maps/api/directions/json` +
+      `?origin=${originLat},${originLng}` +
+      `&destination=${destLat},${destLng}` +
+      `&key=${apiKey()}` +
+      `&mode=driving`;
+    const res = await fetch(url);
+    const data = (await res.json()) as { status: string; routes?: any[] };
+    if (data.status !== "OK") return null;
+    const route = data.routes?.[0];
+    const encoded = route?.overview_polyline?.points as string | undefined;
+    const leg = route?.legs?.[0];
+    return {
+      points: encoded ? decodePolyline(encoded) : [],
+      distanceKm: Math.round(((leg?.distance?.value as number | undefined) ?? 0) / 100) / 10,
+      durationMinutes: Math.max(1, Math.round(((leg?.duration?.value as number | undefined) ?? 0) / 60)),
+    };
+  },
+});
+
 // Decode Google's encoded polyline format into lat/lng points
 function decodePolyline(encoded: string): { latitude: number; longitude: number }[] {
   const points: { latitude: number; longitude: number }[] = [];

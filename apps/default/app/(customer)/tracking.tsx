@@ -527,10 +527,10 @@ function AnimatedRiderMarker({
   if (!M) return null;
   return (
     <M coordinate={pos} title={title} description={description} anchor={{ x: 0.5, y: 0.5 }}>
-      {/* Same bike-box marker as the owner dashboard map */}
+      {/* Rounded-circle rider marker — same style as the dashboard mini-map */}
       <View
         style={{
-          width: 44, height: 44, borderRadius: 12,
+          width: 44, height: 44, borderRadius: 22,
           backgroundColor: "#000000",
           alignItems: "center", justifyContent: "center",
           borderWidth: 2.5, borderColor: "#FFFFFF",

@@ -77,9 +77,9 @@ function createStyles(t: Theme) {
     },
     mapText: { fontSize: 15, fontWeight: "700", color: t.text },
     mapSub: { fontSize: 13, color: t.textSecondary },
-    // Rider marker — same black bike box as the owner dashboard map
+    // Rider marker — rounded circle, same style as the dashboard mini-map
     riderMarker: {
-      width: 44, height: 44, borderRadius: 12,
+      width: 44, height: 44, borderRadius: 22,
       backgroundColor: "#000000",
       alignItems: "center", justifyContent: "center",
       borderWidth: 2.5, borderColor: "#FFFFFF",

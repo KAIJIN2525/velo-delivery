@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -21,10 +21,11 @@ import { type RoutePoint } from "../../lib/googleMaps";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { usePaywall } from "../../lib/plan";
+import ModalOverlay from "../../components/ModalOverlay";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
-let MapView: React.ComponentType<{ style?: object; region?: object; initialRegion?: object; mapType?: string; children?: React.ReactNode }> | null = null;
-let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; pinColor?: string }> | null = null;
+let MapView: React.ComponentType<{ ref?: React.Ref<any>; style?: object; region?: object; initialRegion?: object; mapType?: string; children?: React.ReactNode }> | null = null;
+let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; title?: string; pinColor?: string }> | null = null;
 let Polyline: React.ComponentType<{ coordinates: { latitude: number; longitude: number }[]; strokeColor?: string; strokeWidth?: number }> | null = null;
 
 if (Platform.OS !== "web") {
@@ -308,7 +309,7 @@ export default function NewTripScreen() {
   const zones = (useQuery(api.deliveryZones.listMine) ?? []).filter((z) => z.isActive);
   const createTrip = useMutation(api.trips.createTrip);
   const createCustomer = useMutation(api.customers.createCustomer);
-  const getDirections = useAction(api.maps.getDirections);
+  const getRoute = useAction(api.maps.getRoute);
 
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<Id<"customers"> | null>(null);
@@ -324,6 +325,8 @@ export default function NewTripScreen() {
   const [dropoffLat, setDropoffLat] = useState(0);
   const [dropoffLng, setDropoffLng] = useState(0);
   const [routePoints, setRoutePoints] = useState<RoutePoint[]>([]);
+  const [routeInfo, setRouteInfo] = useState<{ distanceKm: number; durationMinutes: number } | null>(null);
+  const mapRef = useRef<any>(null);
   const [selectedRiderId, setSelectedRiderId] = useState<Id<"riders"> | null>(null);
   const [selectedZoneId, setSelectedZoneId] = useState<Id<"deliveryZones"> | null>(null);
   const [loading, setLoading] = useState(false);
@@ -335,16 +338,29 @@ export default function NewTripScreen() {
   const selectedRider = availableRiders.find((r) => r._id === selectedRiderId);
   const selectedZone = zones.find((z) => z._id === selectedZoneId);
 
-  // Fetch route preview when both coords are set
+  // Fetch route preview (polyline + real distance/ETA) when both coords are set
   useEffect(() => {
     if (pickupLat && pickupLng && dropoffLat && dropoffLng) {
-      getDirections({ originLat: pickupLat, originLng: pickupLng, destLat: dropoffLat, destLng: dropoffLng })
-        .then(setRoutePoints)
-        .catch(() => setRoutePoints([]));
+      getRoute({ originLat: pickupLat, originLng: pickupLng, destLat: dropoffLat, destLng: dropoffLng })
+        .then((r) => {
+          setRoutePoints(r?.points ?? []);
+          setRouteInfo(r ? { distanceKm: r.distanceKm, durationMinutes: r.durationMinutes } : null);
+        })
+        .catch(() => { setRoutePoints([]); setRouteInfo(null); });
     } else {
       setRoutePoints([]);
+      setRouteInfo(null);
     }
   }, [pickupLat, pickupLng, dropoffLat, dropoffLng]);
+
+  // Zoom the preview to fit the whole route, Uber/Google-style
+  useEffect(() => {
+    if (!mapRef.current || routePoints.length < 2) return;
+    mapRef.current.fitToCoordinates(routePoints, {
+      edgePadding: { top: 50, right: 50, bottom: 50, left: 50 },
+      animated: true,
+    });
+  }, [routePoints]);
 
   const filteredCustomers = customerSearch
     ? customers.filter((c) => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
@@ -395,6 +411,8 @@ export default function NewTripScreen() {
         assignedRiderId: selectedRiderId ?? undefined,
         deliveryZoneId: selectedZoneId ?? undefined,
         riderFee: selectedZone?.fee,
+        distanceKm: routeInfo?.distanceKm,
+        estimatedDurationMinutes: routeInfo?.durationMinutes,
       });
       toast.success(
         selectedRiderId
@@ -639,22 +657,22 @@ export default function NewTripScreen() {
 
         {Platform.OS !== "web" && MapView ? (
           <MapView
+            ref={mapRef}
             style={styles.mapView}
-            mapType="satellite"
-            region={mapRegion}
+            region={routePoints.length > 1 ? undefined : mapRegion}
             initialRegion={mapRegion}
           >
             {pickupLat !== 0 && Marker && (
-              <Marker coordinate={{ latitude: pickupLat, longitude: pickupLng }} pinColor="#22C55E" />
+              <Marker coordinate={{ latitude: pickupLat, longitude: pickupLng }} title="Pickup" pinColor="#22C55E" />
             )}
             {dropoffLat !== 0 && Marker && (
-              <Marker coordinate={{ latitude: dropoffLat, longitude: dropoffLng }} pinColor="#DC2626" />
+              <Marker coordinate={{ latitude: dropoffLat, longitude: dropoffLng }} title="Dropoff" pinColor="#DC2626" />
             )}
             {routePoints.length > 1 && Polyline && (
               <Polyline
                 coordinates={routePoints}
-                strokeColor="#FFFFFF"
-                strokeWidth={3}
+                strokeColor="#2563EB"
+                strokeWidth={4}
               />
             )}
           </MapView>
@@ -665,15 +683,15 @@ export default function NewTripScreen() {
         )}
       </View>
 
-      {/* Est. Distance / Delivery */}
+      {/* Est. Distance / Delivery — real road metrics from Directions */}
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
           <Text style={styles.statBoxLabel}>EST. DISTANCE</Text>
-          <Text style={styles.statBoxValue}>—</Text>
+          <Text style={styles.statBoxValue}>{routeInfo ? `${routeInfo.distanceKm} km` : "—"}</Text>
         </View>
         <View style={styles.statBox}>
           <Text style={styles.statBoxLabel}>EST. DELIVERY</Text>
-          <Text style={styles.statBoxValue}>—</Text>
+          <Text style={styles.statBoxValue}>{routeInfo ? `~${routeInfo.durationMinutes} min` : "—"}</Text>
         </View>
       </View>
 
@@ -736,7 +754,7 @@ export default function NewTripScreen() {
 
       {/* New customer modal */}
       <Modal visible={showNewCustomer} transparent animationType="slide">
-        <View style={styles.newCustOverlay}>
+        <ModalOverlay style={styles.newCustOverlay}>
           <View style={styles.newCustCard}>
             <View style={styles.newCustHandle} />
             <Text style={styles.newCustTitle}>Add Customer</Text>
@@ -779,7 +797,7 @@ export default function NewTripScreen() {
               <Text style={styles.newCustCancelText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ModalOverlay>
       </Modal>
     </ScrollView>
   );

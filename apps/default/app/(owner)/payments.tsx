@@ -20,6 +20,7 @@ import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
+import ModalOverlay from "../../components/ModalOverlay";
 
 const NAIRA = "₦";
 
@@ -911,7 +912,7 @@ export default function PaymentsScreen() {
 
       {/* ── Fund wallet modal ── */}
       <Modal visible={showFund} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <ModalOverlay style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Fund Wallet</Text>
@@ -968,7 +969,7 @@ export default function PaymentsScreen() {
               <Text style={styles.cancelBtnText}>Cancel</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </ModalOverlay>
       </Modal>
     </View>
   );

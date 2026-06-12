@@ -16,6 +16,7 @@ import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
+import ModalOverlay from "../../components/ModalOverlay";
 
 type Bank = { name: string; code: string };
 
@@ -240,7 +241,7 @@ export default function PayoutScreen() {
 
       {/* Bank picker */}
       <Modal visible={bankModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
+        <ModalOverlay style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHandle} />
             <Text style={styles.modalTitle}>Select Bank</Text>
@@ -272,7 +273,7 @@ export default function PayoutScreen() {
               />
             )}
           </View>
-        </View>
+        </ModalOverlay>
       </Modal>
     </View>
   );

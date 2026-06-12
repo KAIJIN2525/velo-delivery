@@ -123,7 +123,8 @@ function createStyles(t: Theme) {
 
     // Custom rider marker
     riderMarker: {
-      width: 50, height: 50, borderRadius: 13,
+      // Rounded circle — same rider style as the dashboard mini-map
+      width: 44, height: 44, borderRadius: 22,
       backgroundColor: "#000000",
       alignItems: "center", justifyContent: "center",
       borderWidth: 2.5, borderColor: "#FFFFFF",
