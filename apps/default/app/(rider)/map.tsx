@@ -11,6 +11,7 @@ import { useLocalSearchParams } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../../lib/theme";
+import { VELO_MAP_STYLE } from "../../lib/mapStyle";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
 let MapView: React.ComponentType<{
@@ -44,17 +45,6 @@ if (Platform.OS !== "web") {
   Polyline = maps.Polyline;
 }
 
-// Dark map style consistent with the owner tracking map
-const RIDER_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#1a1a1a" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8a8a8a" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#1a1a1a" }] },
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#2c2c2c" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#3d3d3d" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0e1626" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-];
 
 function createStyles(t: Theme) {
   return StyleSheet.create({
@@ -234,7 +224,7 @@ export default function RiderMapScreen() {
             ref={mapRef}
             style={styles.map}
             initialRegion={initialRegion}
-            customMapStyle={RIDER_MAP_STYLE}
+            customMapStyle={VELO_MAP_STYLE}
             mapPadding={{ top: 0, right: 0, bottom: 28, left: 8 }}
           >
             {/* Road route for the current leg */}

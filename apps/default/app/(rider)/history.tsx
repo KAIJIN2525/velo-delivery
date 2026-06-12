@@ -10,6 +10,7 @@ import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { shortAddress } from "../../lib/address";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 const NAIRA = "₦";
@@ -294,7 +295,7 @@ export default function RiderHistory() {
                       PICKUP{pickupTime ? ` • ${pickupTime}` : ""}
                     </Text>
                     <Text style={styles.routeAddress} numberOfLines={1}>
-                      {trip.pickupAddress as string}
+                      {shortAddress(trip.pickupAddress as string)}
                     </Text>
                   </View>
                   <View style={styles.chevronWrap}>
@@ -310,7 +311,7 @@ export default function RiderHistory() {
                       DROPOFF{deliverTime ? ` • ${deliverTime}` : ""}
                     </Text>
                     <Text style={styles.routeAddress} numberOfLines={1}>
-                      {trip.dropoffAddress as string}
+                      {shortAddress(trip.dropoffAddress as string)}
                     </Text>
                   </View>
                   <View style={styles.chevronWrap}>

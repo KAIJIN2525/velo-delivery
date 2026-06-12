@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { VELO_MAP_STYLE } from "../../lib/mapStyle";
 
 // react-native-maps only works on native
 let MapView: React.ComponentType<{
@@ -471,15 +472,6 @@ function StatusBanner({
   );
 }
 
-const CUSTOMER_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#1a1a2e" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#8888aa" }] },
-  { featureType: "road", elementType: "geometry.fill", stylers: [{ color: "#2d2d4e" }] },
-  { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#3d3d6e" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#000022" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-];
 
 /**
  * Rider marker that glides smoothly between GPS updates (Uber-style) instead of
@@ -601,7 +593,7 @@ function LiveMap({
         style={{ flex: 1 }}
         region={region}
         initialRegion={region}
-        customMapStyle={CUSTOMER_MAP_STYLE}
+        customMapStyle={VELO_MAP_STYLE}
         mapPadding={{ top: 0, right: 0, bottom: 40, left: 8 }}
       >
         {/* Dashed route line: rider → dropoff */}

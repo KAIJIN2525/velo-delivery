@@ -16,9 +16,10 @@ import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { VELO_MAP_STYLE } from "../../lib/mapStyle";
 
 // ─── Map (native only) ──────────────────────────────────────────────────────
-let MapView: React.ComponentType<{ style?: object; region?: object; initialRegion?: object; children?: React.ReactNode }> | null = null;
+let MapView: React.ComponentType<{ style?: object; region?: object; initialRegion?: object; customMapStyle?: object[]; children?: React.ReactNode }> | null = null;
 let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; title?: string; anchor?: { x: number; y: number }; children?: React.ReactNode }> | null = null;
 if (Platform.OS !== "web") {
   const maps = require("react-native-maps");
@@ -344,7 +345,7 @@ export default function OwnerDashboard() {
         </View>
 
         {Platform.OS !== "web" && MapView && Marker ? (
-          <MapView style={styles.mapView} region={mapRegion} initialRegion={mapRegion}>
+          <MapView style={styles.mapView} region={mapRegion} initialRegion={mapRegion} customMapStyle={VELO_MAP_STYLE}>
             {locatedRiders.map((rider) => (
               <Marker
                 key={rider._id}

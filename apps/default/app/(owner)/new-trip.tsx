@@ -22,9 +22,10 @@ import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { useToast } from "../../lib/toast";
 import { usePaywall } from "../../lib/plan";
 import ModalOverlay from "../../components/ModalOverlay";
+import { VELO_MAP_STYLE } from "../../lib/mapStyle";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
-let MapView: React.ComponentType<{ ref?: React.Ref<any>; style?: object; region?: object; initialRegion?: object; mapType?: string; children?: React.ReactNode }> | null = null;
+let MapView: React.ComponentType<{ ref?: React.Ref<any>; style?: object; region?: object; initialRegion?: object; mapType?: string; customMapStyle?: object[]; children?: React.ReactNode }> | null = null;
 let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; title?: string; pinColor?: string }> | null = null;
 let Polyline: React.ComponentType<{ coordinates: { latitude: number; longitude: number }[]; strokeColor?: string; strokeWidth?: number }> | null = null;
 
@@ -661,6 +662,7 @@ export default function NewTripScreen() {
             style={styles.mapView}
             region={routePoints.length > 1 ? undefined : mapRegion}
             initialRegion={mapRegion}
+            customMapStyle={VELO_MAP_STYLE}
           >
             {pickupLat !== 0 && Marker && (
               <Marker coordinate={{ latitude: pickupLat, longitude: pickupLng }} title="Pickup" pinColor="#22C55E" />

@@ -15,6 +15,7 @@ import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
+import { VELO_MAP_STYLE } from "../../lib/mapStyle";
 
 // ─── react-native-maps (native only) ─────────────────────────────────────────
 let MapView: React.ComponentType<{
@@ -47,20 +48,6 @@ if (Platform.OS !== "web") {
 }
 
 // ─── Custom map style (dark architectural — gray base, white roads) ───────────
-const VELO_MAP_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#5c5c5c" }] },
-  { elementType: "labels", stylers: [{ visibility: "off" }] },
-  { featureType: "landscape", elementType: "geometry", stylers: [{ color: "#5a5a5a" }] },
-  { featureType: "landscape.man_made", elementType: "geometry", stylers: [{ color: "#525252" }] },
-  { featureType: "road", elementType: "geometry.fill", stylers: [{ color: "#f0f0f0" }] },
-  { featureType: "road", elementType: "geometry.stroke", stylers: [{ color: "#f0f0f0" }, { weight: 0.3 }] },
-  { featureType: "road.highway", elementType: "geometry.fill", stylers: [{ color: "#ffffff" }] },
-  { featureType: "road.arterial", elementType: "geometry.fill", stylers: [{ color: "#e0e0e0" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#383838" }] },
-  { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "poi", stylers: [{ visibility: "off" }] },
-  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#888888" }, { weight: 0.4 }] },
-];
 
 // ─── Status config ────────────────────────────────────────────────────────────
 function riderStatus(status: string) {
