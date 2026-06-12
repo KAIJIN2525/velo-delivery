@@ -39,8 +39,11 @@ export function applyLexendDefault(): void {
       };
       const weight = flat.fontWeight != null ? String(flat.fontWeight) : "400";
       const fontFamily = FAMILY[weight] || "Lexend_400Regular";
+      // The family file already carries the weight. Neutralise fontWeight so
+      // Android doesn't synthesise faux-bold on top — that mismatch between
+      // measured and rendered width clips the ends of strings.
       return React.cloneElement(element, {
-        style: [{ fontFamily }, element.props.style],
+        style: [element.props.style, { fontFamily, fontWeight: "normal" as const }],
       });
     } catch {
       return element;

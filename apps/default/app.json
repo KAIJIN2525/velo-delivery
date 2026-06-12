@@ -24,6 +24,7 @@
     "android": {
       "package": "app.velodelivery",
       "googleServicesFile": "./google-services.json",
+      "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "foregroundImage": "../../assets/images/adaptive-icon.png",
         "backgroundColor": "#FFFFFF"
@@ -61,7 +62,7 @@
           "image": "../../assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#000000"
+          "backgroundColor": "#FFFFFF"
         }
       ],
       "expo-secure-store",

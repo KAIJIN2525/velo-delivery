@@ -526,7 +526,19 @@ function AnimatedRiderMarker({
   const M = Marker;
   if (!M) return null;
   return (
-    <M coordinate={pos} title={title} description={description} pinColor="#2563EB" anchor={{ x: 0.5, y: 0.5 }} />
+    <M coordinate={pos} title={title} description={description} anchor={{ x: 0.5, y: 0.5 }}>
+      {/* Same bike-box marker as the owner dashboard map */}
+      <View
+        style={{
+          width: 44, height: 44, borderRadius: 12,
+          backgroundColor: "#000000",
+          alignItems: "center", justifyContent: "center",
+          borderWidth: 2.5, borderColor: "#FFFFFF",
+        }}
+      >
+        <Ionicons name="bicycle" size={22} color="#FFFFFF" />
+      </View>
+    </M>
   );
 }
 
