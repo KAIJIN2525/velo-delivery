@@ -28,108 +28,191 @@ function createStyles(t: Theme) {
     scroll: { flexGrow: 1, justifyContent: "center", padding: 24 },
     header: { alignItems: "center", marginBottom: 40 },
     logoMark: {
-      width: 56, height: 56, borderRadius: 16,
-      backgroundColor: t.text, alignItems: "center",
-      justifyContent: "center", marginBottom: 16,
+      width: 56,
+      height: 56,
+      borderRadius: 16,
+      backgroundColor: t.text,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 16,
     },
     logoLetter: { fontSize: 26, fontWeight: "800", color: t.bg },
-    appName: { fontSize: 30, fontWeight: "800", color: t.text, letterSpacing: -1 },
+    appName: {
+      fontSize: 30,
+      fontWeight: "800",
+      color: t.text,
+      letterSpacing: -1,
+    },
     tagline: { fontSize: 14, color: t.textSecondary, marginTop: 4 },
     card: {
-      backgroundColor: t.surface, borderRadius: 20,
-      padding: 24, borderWidth: 1, borderColor: t.border,
+      backgroundColor: t.surface,
+      borderRadius: 20,
+      padding: 24,
+      borderWidth: 1,
+      borderColor: t.border,
     },
     oauthBtn: {
-      flexDirection: "row", alignItems: "center", justifyContent: "center",
-      gap: 10, borderWidth: 1, borderColor: t.border,
-      borderRadius: 12, paddingVertical: 13, marginBottom: 10,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 10,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingVertical: 13,
+      marginBottom: 10,
       backgroundColor: t.bgSecondary,
     },
     oauthBtnText: { color: t.text, fontWeight: "600", fontSize: 15 },
     divider: { flexDirection: "row", alignItems: "center", marginVertical: 18 },
     dividerLine: { flex: 1, height: 1, backgroundColor: t.border },
-    dividerText: { marginHorizontal: 12, color: t.textTertiary, fontSize: 12, fontWeight: "500" },
+    dividerText: {
+      marginHorizontal: 12,
+      color: t.textTertiary,
+      fontSize: 12,
+      fontWeight: "500",
+    },
     tabRow: {
-      flexDirection: "row", marginBottom: 20,
-      backgroundColor: t.bgTertiary, borderRadius: 10, padding: 3,
+      flexDirection: "row",
+      marginBottom: 20,
+      backgroundColor: t.bgTertiary,
+      borderRadius: 10,
+      padding: 3,
     },
     tab: { flex: 1, paddingVertical: 9, alignItems: "center", borderRadius: 8 },
     tabActive: {
       backgroundColor: t.bg,
-      shadowColor: t.text, shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.08, shadowRadius: 4, elevation: 2,
+      shadowColor: t.text,
+      shadowOffset: { width: 0, height: 1 },
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
+      elevation: 2,
     },
     tabText: { fontSize: 14, color: t.textSecondary, fontWeight: "500" },
     tabTextActive: { color: t.text, fontWeight: "700" },
     inputWrapper: {
-      flexDirection: "row", alignItems: "center",
-      borderWidth: 1, borderColor: t.border, borderRadius: 12,
-      paddingHorizontal: 14, marginBottom: 12, backgroundColor: t.bgSecondary,
+      flexDirection: "row",
+      alignItems: "center",
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      marginBottom: 12,
+      backgroundColor: t.bgSecondary,
     },
     inputIcon: { marginRight: 10 },
     input: { flex: 1, paddingVertical: 14, fontSize: 15, color: t.text },
     forgotRow: { alignItems: "flex-end", marginTop: -4, marginBottom: 16 },
     forgotText: { fontSize: 13, color: t.accent, fontWeight: "500" },
     btn: {
-      backgroundColor: t.text, borderRadius: 12,
-      paddingVertical: 15, alignItems: "center", marginTop: 4,
+      backgroundColor: t.text,
+      borderRadius: 12,
+      paddingVertical: 15,
+      alignItems: "center",
+      marginTop: 4,
     },
     btnDisabled: { opacity: 0.4 },
     btnText: { color: t.bg, fontWeight: "700", fontSize: 15 },
     btnGhost: {
-      borderWidth: 1, borderColor: t.border, borderRadius: 12,
-      paddingVertical: 14, alignItems: "center",
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: "center",
     },
     btnGhostText: { color: t.textSecondary, fontWeight: "500", fontSize: 15 },
     // Forgot password modal
     modalOverlay: {
-      flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end",
+      flex: 1,
+      backgroundColor: "rgba(0,0,0,0.6)",
+      justifyContent: "flex-end",
     },
     modalCard: {
       backgroundColor: t.surface,
-      borderTopLeftRadius: 24, borderTopRightRadius: 24,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
       padding: 24,
-      borderTopWidth: 1, borderLeftWidth: 1, borderRightWidth: 1,
+      borderTopWidth: 1,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
       borderColor: t.border,
     },
     modalHandle: {
-      width: 40, height: 4, backgroundColor: t.border,
-      borderRadius: 2, alignSelf: "center", marginBottom: 24,
+      width: 40,
+      height: 4,
+      backgroundColor: t.border,
+      borderRadius: 2,
+      alignSelf: "center",
+      marginBottom: 24,
     },
-    modalTitle: { fontSize: 22, fontWeight: "800", color: t.text, marginBottom: 6 },
-    modalSubtitle: { fontSize: 14, color: t.textSecondary, marginBottom: 24, lineHeight: 20 },
+    modalTitle: {
+      fontSize: 22,
+      fontWeight: "800",
+      color: t.text,
+      marginBottom: 6,
+    },
+    modalSubtitle: {
+      fontSize: 14,
+      color: t.textSecondary,
+      marginBottom: 24,
+      lineHeight: 20,
+    },
     modalLabel: {
-      fontSize: 11, fontWeight: "700", color: t.textSecondary,
-      letterSpacing: 0.5, marginBottom: 8,
+      fontSize: 11,
+      fontWeight: "700",
+      color: t.textSecondary,
+      letterSpacing: 0.5,
+      marginBottom: 8,
     },
     modalInput: {
-      borderWidth: 1, borderColor: t.border, borderRadius: 12,
-      paddingHorizontal: 14, paddingVertical: 14,
-      fontSize: 15, color: t.text, backgroundColor: t.bgSecondary,
+      borderWidth: 1,
+      borderColor: t.border,
+      borderRadius: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      fontSize: 15,
+      color: t.text,
+      backgroundColor: t.bgSecondary,
       marginBottom: 16,
     },
     modalBtn: {
-      backgroundColor: t.text, borderRadius: 12,
-      paddingVertical: 15, alignItems: "center",
+      backgroundColor: t.text,
+      borderRadius: 12,
+      paddingVertical: 15,
+      alignItems: "center",
     },
     modalBtnText: { color: t.bg, fontWeight: "700", fontSize: 15 },
     modalBtnDisabled: { opacity: 0.4 },
     modalCancelBtn: { alignItems: "center", paddingVertical: 14 },
-    modalCancelText: { color: t.textSecondary, fontWeight: "500", fontSize: 14 },
-    successBox: {
-      backgroundColor: t.successLight, borderRadius: 12,
-      padding: 16, marginBottom: 16,
-      flexDirection: "row", alignItems: "flex-start", gap: 10,
+    modalCancelText: {
+      color: t.textSecondary,
+      fontWeight: "500",
+      fontSize: 14,
     },
-    successText: { color: t.success, fontSize: 13, flex: 1, lineHeight: 20, fontWeight: "500" },
+    successBox: {
+      backgroundColor: t.successLight,
+      borderRadius: 12,
+      padding: 16,
+      marginBottom: 16,
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 10,
+    },
+    successText: {
+      color: t.success,
+      fontSize: 13,
+      flex: 1,
+      lineHeight: 20,
+      fontWeight: "500",
+    },
   });
 }
 
 export default function AuthScreen() {
   const { signIn } = useAuthActions();
   const { signInWith, isLoading: oauthLoading } = useOAuthSignIn();
-  const [flow, setFlow]       = useState<Flow>("signIn");
-  const [email, setEmail]     = useState("");
+  const [flow, setFlow] = useState<Flow>("signIn");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const t = useTheme();
@@ -149,33 +232,51 @@ export default function AuthScreen() {
 
   // Forgot password state
   const [resetStep, setResetStep] = useState<ResetStep>("idle");
-  const [resetEmail, setResetEmail]       = useState("");
-  const [resetCode, setResetCode]         = useState("");
-  const [newPassword, setNewPassword]     = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [resetLoading, setResetLoading]   = useState(false);
-  const [emailSent, setEmailSent]         = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
 
   const busy = loading || oauthLoading;
 
   // ── Email / password ──────────────────────────────────────────────────────
   async function handleEmailAuth() {
-    if (!email.trim()) { toast.error("Please enter your email address."); return; }
-    if (!password)     { toast.error("Please enter your password."); return; }
+    if (!email.trim()) {
+      toast.error("Please enter your email address.");
+      return;
+    }
+    if (!password) {
+      toast.error("Please enter your password.");
+      return;
+    }
     setLoading(true);
     try {
       await signIn("password", { email: email.trim(), password, flow });
-      toast.success(flow === "signIn" ? "Welcome back!" : "Account created! Setting things up…");
+      toast.success(
+        flow === "signIn"
+          ? "Welcome back!"
+          : "Account created! Setting things up…",
+      );
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Authentication failed";
-      if (msg.toLowerCase().includes("invalid") || msg.toLowerCase().includes("wrong")) {
+      if (
+        msg.toLowerCase().includes("invalid") ||
+        msg.toLowerCase().includes("wrong")
+      ) {
         toast.error("Invalid email or password. Please try again.");
-      } else if (msg.toLowerCase().includes("already") || msg.toLowerCase().includes("exists")) {
+      } else if (
+        msg.toLowerCase().includes("already") ||
+        msg.toLowerCase().includes("exists")
+      ) {
         toast.error("An account with this email exists. Try signing in.");
       } else {
         toast.error(msg);
       }
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   }
 
   // ── Google ────────────────────────────────────────────────────────────────
@@ -205,13 +306,20 @@ export default function AuthScreen() {
       await signIn("anonymous");
       toast.info("Continuing as guest. You can set up your account later.");
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Failed to continue as guest");
-    } finally { setLoading(false); }
+      toast.error(
+        e instanceof Error ? e.message : "Failed to continue as guest",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   // ── Forgot password — Step 1: send code ───────────────────────────────────
   async function handleSendResetCode() {
-    if (!resetEmail.trim()) { toast.error("Please enter your email address."); return; }
+    if (!resetEmail.trim()) {
+      toast.error("Please enter your email address.");
+      return;
+    }
     setResetLoading(true);
     try {
       await signIn("password", { email: resetEmail.trim(), flow: "reset" });
@@ -223,15 +331,29 @@ export default function AuthScreen() {
       setEmailSent(true);
       setResetStep("code");
       toast.info("If this email exists, a reset code has been sent.");
-    } finally { setResetLoading(false); }
+    } finally {
+      setResetLoading(false);
+    }
   }
 
   // ── Forgot password — Step 2: verify code + new password ─────────────────
   async function handleResetPassword() {
-    if (!resetCode.trim())        { toast.error("Please enter the verification code."); return; }
-    if (!newPassword)             { toast.error("Please enter a new password."); return; }
-    if (newPassword.length < 8)   { toast.error("Password must be at least 8 characters."); return; }
-    if (newPassword !== confirmPassword) { toast.error("Passwords do not match."); return; }
+    if (!resetCode.trim()) {
+      toast.error("Please enter the verification code.");
+      return;
+    }
+    if (!newPassword) {
+      toast.error("Please enter a new password.");
+      return;
+    }
+    if (newPassword.length < 8) {
+      toast.error("Password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      toast.error("Passwords do not match.");
+      return;
+    }
     setResetLoading(true);
     try {
       await signIn("password", {
@@ -244,12 +366,17 @@ export default function AuthScreen() {
       closeResetModal();
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : "Reset failed";
-      if (msg.toLowerCase().includes("code") || msg.toLowerCase().includes("invalid")) {
+      if (
+        msg.toLowerCase().includes("code") ||
+        msg.toLowerCase().includes("invalid")
+      ) {
         toast.error("Invalid or expired code. Please request a new one.");
       } else {
         toast.error(msg);
       }
-    } finally { setResetLoading(false); }
+    } finally {
+      setResetLoading(false);
+    }
   }
 
   function openResetModal() {
@@ -276,7 +403,10 @@ export default function AuthScreen() {
         style={styles.container}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* Branding */}
           <View style={styles.header}>
             <View style={styles.logoMark}>
@@ -288,14 +418,22 @@ export default function AuthScreen() {
 
           <View style={styles.card}>
             {/* Google */}
-            <TouchableOpacity style={styles.oauthBtn} onPress={handleGoogle} disabled={busy}>
+            <TouchableOpacity
+              style={styles.oauthBtn}
+              onPress={handleGoogle}
+              disabled={busy}
+            >
               <Ionicons name="logo-google" size={18} color={t.text} />
               <Text style={styles.oauthBtnText}>Continue with Google</Text>
             </TouchableOpacity>
 
             {/* Apple (iOS only) */}
             {Platform.OS === "ios" && (
-              <TouchableOpacity style={styles.oauthBtn} onPress={handleApple} disabled={busy}>
+              <TouchableOpacity
+                style={styles.oauthBtn}
+                onPress={handleApple}
+                disabled={busy}
+              >
                 <Ionicons name="logo-apple" size={18} color={t.text} />
                 <Text style={styles.oauthBtnText}>Continue with Apple</Text>
               </TouchableOpacity>
@@ -313,19 +451,38 @@ export default function AuthScreen() {
                 style={[styles.tab, flow === "signIn" && styles.tabActive]}
                 onPress={() => setFlow("signIn")}
               >
-                <Text style={[styles.tabText, flow === "signIn" && styles.tabTextActive]}>Sign In</Text>
+                <Text
+                  style={[
+                    styles.tabText,
+                    flow === "signIn" && styles.tabTextActive,
+                  ]}
+                >
+                  Sign In
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.tab, flow === "signUp" && styles.tabActive]}
                 onPress={() => setFlow("signUp")}
               >
-                <Text style={[styles.tabText, flow === "signUp" && styles.tabTextActive]}>Sign Up</Text>
+                <Text
+                  style={[
+                    styles.tabText,
+                    flow === "signUp" && styles.tabTextActive,
+                  ]}
+                >
+                  Sign Up
+                </Text>
               </TouchableOpacity>
             </View>
 
             {/* Email */}
             <View style={styles.inputWrapper}>
-              <Ionicons name="mail-outline" size={18} color={t.textTertiary} style={styles.inputIcon} />
+              <Ionicons
+                name="mail-outline"
+                size={18}
+                color={t.textTertiary}
+                style={styles.inputIcon}
+              />
               <TextInput
                 style={styles.input}
                 placeholder="Email address"
@@ -339,7 +496,12 @@ export default function AuthScreen() {
 
             {/* Password */}
             <View style={styles.inputWrapper}>
-              <Ionicons name="lock-closed-outline" size={18} color={t.textTertiary} style={styles.inputIcon} />
+              <Ionicons
+                name="lock-closed-outline"
+                size={18}
+                color={t.textTertiary}
+                style={styles.inputIcon}
+              />
               <TextInput
                 style={styles.input}
                 placeholder="Password"
@@ -352,7 +514,10 @@ export default function AuthScreen() {
 
             {/* Forgot password link (sign-in only) */}
             {flow === "signIn" && (
-              <TouchableOpacity style={styles.forgotRow} onPress={openResetModal}>
+              <TouchableOpacity
+                style={styles.forgotRow}
+                onPress={openResetModal}
+              >
                 <Text style={styles.forgotText}>Forgot password?</Text>
               </TouchableOpacity>
             )}
@@ -379,7 +544,11 @@ export default function AuthScreen() {
             </View>
 
             {/* Guest */}
-            <TouchableOpacity style={styles.btnGhost} onPress={handleAnonymous} disabled={busy}>
+            <TouchableOpacity
+              style={styles.btnGhost}
+              onPress={handleAnonymous}
+              disabled={busy}
+            >
               <Text style={styles.btnGhostText}>Continue as Guest</Text>
             </TouchableOpacity>
           </View>
@@ -389,7 +558,9 @@ export default function AuthScreen() {
       {/* ── Forgot Password Modal ── */}
       <Modal visible={resetStep !== "idle"} transparent animationType="slide">
         <View style={styles.modalOverlay}>
-          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+          >
             <View style={styles.modalCard}>
               <View style={styles.modalHandle} />
 
@@ -397,7 +568,8 @@ export default function AuthScreen() {
                 <>
                   <Text style={styles.modalTitle}>Reset Password</Text>
                   <Text style={styles.modalSubtitle}>
-                    Enter the email address linked to your account. We'll send you a verification code.
+                    Enter the email address linked to your account. We'll send
+                    you a verification code.
                   </Text>
                   <Text style={styles.modalLabel}>EMAIL ADDRESS</Text>
                   <TextInput
@@ -411,7 +583,10 @@ export default function AuthScreen() {
                     placeholderTextColor={t.placeholder}
                   />
                   <TouchableOpacity
-                    style={[styles.modalBtn, resetLoading && styles.modalBtnDisabled]}
+                    style={[
+                      styles.modalBtn,
+                      resetLoading && styles.modalBtnDisabled,
+                    ]}
                     onPress={handleSendResetCode}
                     disabled={resetLoading}
                   >
@@ -421,7 +596,10 @@ export default function AuthScreen() {
                       <Text style={styles.modalBtnText}>Send Reset Code</Text>
                     )}
                   </TouchableOpacity>
-                  <TouchableOpacity style={styles.modalCancelBtn} onPress={closeResetModal}>
+                  <TouchableOpacity
+                    style={styles.modalCancelBtn}
+                    onPress={closeResetModal}
+                  >
                     <Text style={styles.modalCancelText}>Cancel</Text>
                   </TouchableOpacity>
                 </>
@@ -430,9 +608,14 @@ export default function AuthScreen() {
                   <Text style={styles.modalTitle}>Enter New Password</Text>
                   {emailSent && (
                     <View style={styles.successBox}>
-                      <Ionicons name="mail-outline" size={16} color={t.success} />
+                      <Ionicons
+                        name="mail-outline"
+                        size={16}
+                        color={t.success}
+                      />
                       <Text style={styles.successText}>
-                        A reset code was sent to {resetEmail}. Check your inbox and spam folder.
+                        A reset code was sent to {resetEmail}. Check your inbox
+                        and spam folder.
                       </Text>
                     </View>
                   )}
@@ -464,7 +647,10 @@ export default function AuthScreen() {
                     placeholderTextColor={t.placeholder}
                   />
                   <TouchableOpacity
-                    style={[styles.modalBtn, resetLoading && styles.modalBtnDisabled]}
+                    style={[
+                      styles.modalBtn,
+                      resetLoading && styles.modalBtnDisabled,
+                    ]}
                     onPress={handleResetPassword}
                     disabled={resetLoading}
                   >
