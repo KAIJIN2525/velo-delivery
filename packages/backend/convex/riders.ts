@@ -20,6 +20,7 @@ const riderWithProfile = v.object({
   accountNumber: v.optional(v.string()),
   accountName: v.optional(v.string()),
   recipientCode: v.optional(v.string()),
+  locationToken: v.optional(v.string()),
   name: v.string(),
   phone: v.string(),
   profileImageId: v.optional(v.id("_storage")),
