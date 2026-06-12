@@ -50,15 +50,6 @@ function riderShortId(id: string) {
 function batchId(id: string) {
   return `#SET-${id.slice(-6).toUpperCase()}`;
 }
-function nextFriday() {
-  const d = new Date();
-  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || 7));
-  return d.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "short",
-    day: "numeric",
-  });
-}
 function naira(n: number) {
   return `${NAIRA}${n.toLocaleString("en")}`;
 }
@@ -465,6 +456,7 @@ export default function PaymentsScreen() {
   const plan = useQuery(api.subscriptions.getMyPlan);
   const isBusiness = plan?.plan === "business";
   const riders = useQuery(api.riders.listAll) ?? [];
+  const paySummary = useQuery(api.payments.getSummaryByOwner);
   const paymentList = useQuery(api.payments.listByOwner) ?? [];
   const settlements = useQuery(api.payments.getPendingSettlements) ?? [];
   const wallet = useQuery(api.wallet.getMyWallet);
@@ -780,9 +772,13 @@ export default function PaymentsScreen() {
             </View>
           </View>
           <View style={styles.infoCard}>
-            <Text style={styles.infoCardLabel}>Settlement Cycle</Text>
-            <Text style={[styles.infoCardValue, { fontSize: 22 }]}>Weekly</Text>
-            <Text style={styles.infoCardSub}>Next: {nextFriday()}</Text>
+            <Text style={styles.infoCardLabel}>Total Paid Out</Text>
+            <Text style={[styles.infoCardValue, { fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>
+              {naira(paySummary?.totalPaid ?? 0)}
+            </Text>
+            <Text style={styles.infoCardSub}>
+              {paySummary?.paidCount ?? 0} settlement{(paySummary?.paidCount ?? 0) === 1 ? "" : "s"}
+            </Text>
           </View>
         </View>
 

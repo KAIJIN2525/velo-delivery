@@ -202,10 +202,8 @@ export default function ProfileDetailScreen() {
               <Text style={styles.sectionTitle}>ACCOUNT SECURITY</Text>
               <View style={styles.card}>
                 {[
-                  { label: "Password", value: "••••••••", icon: "lock-closed-outline" as const },
-                  { label: "Two-Factor Auth", value: "Recommended", icon: "phone-portrait-outline" as const },
-                  { label: "Active Sessions", value: "1 device", icon: "desktop-outline" as const },
-                  { label: "Session Timeout", value: "30 days", icon: "time-outline" as const },
+                  { label: "Password", value: "Set — reset via 'Forgot password?' at sign-in", icon: "lock-closed-outline" as const },
+                  { label: "Sign-in Methods", value: "Email & Google", icon: "key-outline" as const },
                 ].map((row, i, arr) => (
                   <View key={row.label} style={[styles.row, i === arr.length - 1 && styles.rowLast]}>
                     <View style={styles.rowIconBox}>
@@ -215,7 +213,6 @@ export default function ProfileDetailScreen() {
                       <Text style={styles.rowLabel}>{row.label}</Text>
                       <Text style={styles.rowValue}>{row.value}</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={14} color={t.textTertiary} />
                   </View>
                 ))}
               </View>
@@ -237,15 +234,13 @@ export default function ProfileDetailScreen() {
               <View style={styles.card}>
                 {[
                   { label: "Email Support", value: "support@velo.app", icon: "mail-outline" as const, onPress: () => Linking.openURL("mailto:support@velo.app") },
-                  { label: "Live Chat", value: "Available 9am – 5pm WAT", icon: "chatbubble-outline" as const, onPress: undefined },
-                  { label: "Documentation", value: "docs.velo.app", icon: "document-text-outline" as const, onPress: undefined },
-                  { label: "Report a Bug", value: "help us improve", icon: "bug-outline" as const, onPress: undefined },
+                  { label: "Report a Bug", value: "help us improve", icon: "bug-outline" as const, onPress: () => Linking.openURL("mailto:support@velo.app?subject=Bug%20report") },
                 ].map((row, i, arr) => (
                   <TouchableOpacity
                     key={row.label}
                     style={[styles.row, i === arr.length - 1 && styles.rowLast]}
                     onPress={row.onPress}
-                    activeOpacity={row.onPress ? 0.6 : 1}
+                    activeOpacity={0.6}
                   >
                     <View style={styles.rowIconBox}>
                       <Ionicons name={row.icon} size={16} color={t.textSecondary} />
@@ -254,7 +249,7 @@ export default function ProfileDetailScreen() {
                       <Text style={styles.rowLabel}>{row.label}</Text>
                       <Text style={styles.rowValue}>{row.value}</Text>
                     </View>
-                    {row.onPress && <Ionicons name="chevron-forward" size={14} color={t.textTertiary} />}
+                    <Ionicons name="chevron-forward" size={14} color={t.textTertiary} />
                   </TouchableOpacity>
                 ))}
               </View>

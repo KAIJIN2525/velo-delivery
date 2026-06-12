@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -13,120 +13,120 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useTheme, type Theme } from "../../lib/theme";
 import { useConfirm } from "../../lib/confirm";
+import EditProfileModal from "../../components/EditProfileModal";
+
+function naira(n: number) {
+  return `₦${n.toLocaleString("en")}`;
+}
+
+function statusConfig(status?: string) {
+  if (status === "available") return { label: "Online", color: "#22C55E" };
+  if (status === "busy") return { label: "On a trip", color: "#F59E0B" };
+  return { label: "Offline", color: "#9CA3AF" };
+}
 
 function createStyles(t: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: t.bgSecondary },
     header: {
       backgroundColor: "#000000",
-      paddingHorizontal: 20,
-      paddingTop: 52,
-      paddingBottom: 20,
-    },
-    title: { color: "#FFFFFF", fontSize: 20, fontWeight: "700" },
-    profileCard: {
-      backgroundColor: t.surface,
-      margin: 16,
-      borderRadius: 20,
-      padding: 28,
-      alignItems: "center",
-      borderWidth: 1,
-      borderColor: t.border,
-    },
-    avatar: {
-      width: 76,
-      height: 76,
-      borderRadius: 38,
-      backgroundColor: t.text,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 14,
-    },
-    avatarText: { fontSize: 30, fontWeight: "800", color: t.bg },
-    name: { fontSize: 20, fontWeight: "800", color: t.text, marginBottom: 10 },
-    starsRow: { flexDirection: "row", alignItems: "center", gap: 2, marginBottom: 6 },
-    star: { fontSize: 16, color: t.border },
-    starFilled: { color: "#D97706" },
-    ratingText: { fontSize: 13, color: t.textSecondary, marginLeft: 6 },
-    deliveriesText: { fontSize: 13, color: t.textSecondary },
-    earningsCard: {
-      backgroundColor: t.surface,
-      marginHorizontal: 16,
-      marginBottom: 16,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: t.border,
-      overflow: "hidden",
-    },
-    earningsHeader: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      borderBottomWidth: 1,
-      borderBottomColor: t.border,
+      gap: 8,
+      paddingHorizontal: 20,
+      paddingTop: 52,
+      paddingBottom: 16,
     },
-    earningsTitle: { fontSize: 14, fontWeight: "700", color: t.text },
-    earningsGrid: { flexDirection: "row" },
-    earningsStat: {
-      flex: 1,
-      alignItems: "center",
-      paddingVertical: 16,
-      paddingHorizontal: 12,
+    headerTitle: { color: "#FFFFFF", fontSize: 16, fontWeight: "900", letterSpacing: 1 },
+
+    // Hero
+    hero: { alignItems: "center", paddingTop: 26, paddingBottom: 20, backgroundColor: t.bg },
+    avatarWrap: { position: "relative", marginBottom: 14 },
+    avatar: {
+      width: 86, height: 86, borderRadius: 24,
+      backgroundColor: t.text,
+      alignItems: "center", justifyContent: "center",
     },
-    earningsStatDivider: { width: 1, backgroundColor: t.border, marginVertical: 12 },
-    earningsStatValue: { fontSize: 20, fontWeight: "800", color: t.text },
-    earningsStatLabel: { fontSize: 11, color: t.textSecondary, marginTop: 3, fontWeight: "500" },
+    avatarText: { fontSize: 34, fontWeight: "800", color: t.bg },
+    editBtn: {
+      position: "absolute", bottom: -4, right: -4,
+      width: 30, height: 30, borderRadius: 15,
+      backgroundColor: "#2563EB",
+      alignItems: "center", justifyContent: "center",
+      borderWidth: 2, borderColor: t.bg,
+    },
+    name: { fontSize: 22, fontWeight: "800", color: t.text, letterSpacing: -0.3 },
+    roleText: { fontSize: 13, color: t.textSecondary, marginTop: 3 },
+    ratingPill: {
+      flexDirection: "row", alignItems: "center", gap: 5,
+      backgroundColor: t.bgTertiary, borderRadius: 100,
+      paddingHorizontal: 12, paddingVertical: 6, marginTop: 12,
+    },
+    ratingText: { fontSize: 13, fontWeight: "700", color: t.text },
+    ratingSub: { fontSize: 13, color: t.textSecondary },
+
+    // Earnings stat cards
+    statsRow: { flexDirection: "row", gap: 10, paddingHorizontal: 16, marginTop: 16 },
+    statCard: {
+      flex: 1, backgroundColor: t.surface, borderRadius: 14, padding: 14,
+      borderWidth: 1, borderColor: t.border,
+    },
+    statLabel: { fontSize: 10, fontWeight: "800", color: t.textSecondary, letterSpacing: 0.7, marginBottom: 8 },
+    statValue: { fontSize: 18, fontWeight: "800", color: t.text },
+
+    // Sections
+    sectionTitle: {
+      fontSize: 11, fontWeight: "800", color: t.textSecondary, letterSpacing: 0.7,
+      marginTop: 22, marginBottom: 8, marginHorizontal: 20,
+    },
     section: {
       backgroundColor: t.surface,
       borderRadius: 16,
       marginHorizontal: 16,
-      marginBottom: 16,
       overflow: "hidden",
       borderWidth: 1,
       borderColor: t.border,
     },
     row: {
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
       paddingHorizontal: 16,
       paddingVertical: 15,
       borderBottomWidth: 1,
       borderBottomColor: t.border,
+      gap: 12,
     },
     rowLast: { borderBottomWidth: 0 },
-    rowLabelWrap: { flexDirection: "row", alignItems: "center", gap: 10 },
     rowIcon: {
-      width: 30,
-      height: 30,
-      borderRadius: 8,
+      width: 32, height: 32, borderRadius: 9,
       backgroundColor: t.bgTertiary,
-      alignItems: "center",
-      justifyContent: "center",
+      alignItems: "center", justifyContent: "center",
     },
-    rowLabel: { fontSize: 14, color: t.text, fontWeight: "500" },
-    rowValue: { fontSize: 14, color: t.textSecondary, fontWeight: "400" },
+    rowLabel: { flex: 1, fontSize: 14, color: t.text, fontWeight: "500" },
+    rowValue: { fontSize: 14, color: t.textSecondary },
+    statusDot: { width: 8, height: 8, borderRadius: 4 },
+
     signOutBtn: {
       marginHorizontal: 16,
+      marginTop: 22,
       borderRadius: 14,
       paddingVertical: 15,
       alignItems: "center",
       borderWidth: 1,
-      borderColor: t.border,
+      borderColor: t.dangerLight,
       backgroundColor: t.surface,
       flexDirection: "row",
       justifyContent: "center",
       gap: 8,
     },
-    signOutText: { color: t.text, fontWeight: "600", fontSize: 15 },
+    signOutText: { color: t.danger, fontWeight: "700", fontSize: 15 },
   });
 }
 
 export default function RiderProfile() {
   const t = useTheme();
   const styles = useMemo(() => createStyles(t), [t]);
+  const [editOpen, setEditOpen] = useState(false);
 
   const profile = useQuery(api.userProfiles.getMyProfile);
   const rider = useQuery(api.riders.getMyRider);
@@ -148,98 +148,126 @@ export default function RiderProfile() {
     finally { router.replace("/auth"); }
   }
 
-  const stars = Math.round(rider?.rating ?? 5);
-
-  const infoRows = [
-    { label: "Phone", value: profile?.phone ?? "—", icon: "call-outline" as const },
-    { label: "Vehicle", value: rider?.vehicleType ?? "—", icon: "bicycle-outline" as const },
-    { label: "License Plate", value: rider?.licensePlate ?? "—", icon: "card-outline" as const },
-    { label: "Status", value: rider?.status ?? "—", icon: "radio-button-on-outline" as const },
-  ];
+  const status = statusConfig(rider?.status);
+  const vehicle = rider?.vehicleType
+    ? rider.vehicleType.charAt(0).toUpperCase() + rider.vehicleType.slice(1)
+    : "—";
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 60 }}>
       <View style={styles.header}>
-        <Text style={styles.title}>Profile</Text>
+        <Ionicons name="bus-outline" size={18} color="#FFFFFF" />
+        <Text style={styles.headerTitle}>VELO</Text>
       </View>
 
-      <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{profile?.name?.charAt(0)?.toUpperCase() ?? "R"}</Text>
+      {/* Hero */}
+      <View style={styles.hero}>
+        <View style={styles.avatarWrap}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{profile?.name?.charAt(0)?.toUpperCase() ?? "R"}</Text>
+          </View>
+          <TouchableOpacity style={styles.editBtn} onPress={() => setEditOpen(true)}>
+            <Ionicons name="pencil" size={13} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
         <Text style={styles.name}>{profile?.name ?? ""}</Text>
-        <View style={styles.starsRow}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Text key={i} style={[styles.star, i <= stars && styles.starFilled]}>★</Text>
-          ))}
-          <Text style={styles.ratingText}>{rider?.rating?.toFixed(1)}</Text>
+        <Text style={styles.roleText}>Dispatch Rider</Text>
+        <View style={styles.ratingPill}>
+          <Ionicons name="star" size={13} color="#F59E0B" />
+          <Text style={styles.ratingText}>{(rider?.rating ?? 5).toFixed(1)}</Text>
+          <Text style={styles.ratingSub}>· {rider?.totalDeliveries ?? 0} deliveries</Text>
         </View>
-        <Text style={styles.deliveriesText}>{rider?.totalDeliveries ?? 0} total deliveries</Text>
       </View>
 
-      {earnings && (
-        <View style={styles.earningsCard}>
-          <View style={styles.earningsHeader}>
-            <Ionicons name="wallet-outline" size={16} color={t.textSecondary} />
-            <Text style={styles.earningsTitle}>My Earnings</Text>
-          </View>
-          <View style={styles.earningsGrid}>
-            <View style={styles.earningsStat}>
-              <Text style={styles.earningsStatValue}>
-                ₦{earnings.totalEarned.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </Text>
-              <Text style={styles.earningsStatLabel}>Total Earned</Text>
-            </View>
-            <View style={styles.earningsStatDivider} />
-            <View style={styles.earningsStat}>
-              <Text style={styles.earningsStatValue}>
-                ₦{earnings.thisMonthEarned.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </Text>
-              <Text style={styles.earningsStatLabel}>This Month</Text>
-            </View>
-            <View style={styles.earningsStatDivider} />
-            <View style={styles.earningsStat}>
-              <Text style={styles.earningsStatValue}>{earnings.paymentCount}</Text>
-              <Text style={styles.earningsStatLabel}>Payments</Text>
-            </View>
-          </View>
+      {/* Earnings — real values from settled payments */}
+      <View style={styles.statsRow}>
+        <View style={styles.statCard}>
+          <Text style={styles.statLabel}>TOTAL EARNED</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+            {naira(earnings?.totalEarned ?? 0)}
+          </Text>
         </View>
-      )}
-
-      <View style={styles.section}>
-        {infoRows.map((row, i) => (
-          <View key={row.label} style={[styles.row, i === infoRows.length - 1 && styles.rowLast]}>
-            <View style={styles.rowLabelWrap}>
-              <View style={styles.rowIcon}>
-                <Ionicons name={row.icon} size={15} color={t.textSecondary} />
-              </View>
-              <Text style={styles.rowLabel}>{row.label}</Text>
-            </View>
-            <Text style={styles.rowValue}>{row.value}</Text>
-          </View>
-        ))}
+        <View style={styles.statCard}>
+          <Text style={styles.statLabel}>THIS MONTH</Text>
+          <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+            {naira(earnings?.thisMonthEarned ?? 0)}
+          </Text>
+        </View>
+        <View style={styles.statCard}>
+          <Text style={styles.statLabel}>PAYMENTS</Text>
+          <Text style={styles.statValue}>{earnings?.paymentCount ?? 0}</Text>
+        </View>
       </View>
 
-      {/* Payout account */}
+      {/* Rider details */}
+      <Text style={styles.sectionTitle}>RIDER DETAILS</Text>
       <View style={styles.section}>
-        <TouchableOpacity style={[styles.row, styles.rowLast]} onPress={() => router.push("/(rider)/payout")}>
-          <View style={styles.rowLabelWrap}>
-            <View style={styles.rowIcon}>
-              <Ionicons name="card-outline" size={15} color={t.textSecondary} />
-            </View>
-            <Text style={styles.rowLabel}>Payout Account</Text>
+        <View style={styles.row}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="call-outline" size={15} color={t.textSecondary} />
           </View>
+          <Text style={styles.rowLabel}>Phone</Text>
+          <Text style={styles.rowValue}>{profile?.phone ?? "—"}</Text>
+        </View>
+        <View style={styles.row}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="bicycle-outline" size={15} color={t.textSecondary} />
+          </View>
+          <Text style={styles.rowLabel}>Vehicle</Text>
+          <Text style={styles.rowValue}>{vehicle}</Text>
+        </View>
+        <View style={styles.row}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="card-outline" size={15} color={t.textSecondary} />
+          </View>
+          <Text style={styles.rowLabel}>License Plate</Text>
+          <Text style={styles.rowValue}>{rider?.licensePlate ?? "—"}</Text>
+        </View>
+        <View style={[styles.row, styles.rowLast]}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="radio-button-on-outline" size={15} color={t.textSecondary} />
+          </View>
+          <Text style={styles.rowLabel}>Status</Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={styles.rowValue}>{rider?.recipientCode ? "Set up" : "Not set"}</Text>
+            <View style={[styles.statusDot, { backgroundColor: status.color }]} />
+            <Text style={styles.rowValue}>{status.label}</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Account */}
+      <Text style={styles.sectionTitle}>ACCOUNT</Text>
+      <View style={styles.section}>
+        <TouchableOpacity style={styles.row} onPress={() => router.push("/(rider)/payout")}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="wallet-outline" size={15} color={t.textSecondary} />
+          </View>
+          <Text style={styles.rowLabel}>Payout Account</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text style={styles.rowValue}>{rider?.recipientCode ? rider?.bankName ?? "Set up" : "Not set"}</Text>
             <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
           </View>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.row, styles.rowLast]} onPress={() => setEditOpen(true)}>
+          <View style={styles.rowIcon}>
+            <Ionicons name="person-outline" size={15} color={t.textSecondary} />
+          </View>
+          <Text style={styles.rowLabel}>Edit Profile</Text>
+          <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
         </TouchableOpacity>
       </View>
 
       <TouchableOpacity style={styles.signOutBtn} onPress={handleLogout}>
-        <Ionicons name="log-out-outline" size={18} color={t.text} />
+        <Ionicons name="log-out-outline" size={18} color={t.danger} />
         <Text style={styles.signOutText}>Sign Out</Text>
       </TouchableOpacity>
+
+      <EditProfileModal
+        visible={editOpen}
+        onClose={() => setEditOpen(false)}
+        initialName={profile?.name ?? ""}
+        initialPhone={profile?.phone ?? ""}
+      />
     </ScrollView>
   );
 }

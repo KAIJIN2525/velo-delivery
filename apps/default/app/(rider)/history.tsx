@@ -16,7 +16,7 @@ import { shortAddress } from "../../lib/address";
 const NAIRA = "₦";
 
 function fmtNaira(amount: number) {
-  return `${NAIRA}${amount.toLocaleString("en", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return `${NAIRA}${amount.toLocaleString("en")}`;
 }
 
 function fmtTime(ts: number) {
@@ -54,10 +54,6 @@ function calcPerformance(trips: Record<string, unknown>[]) {
   return Math.round(((thisMonth - lastMonth) / lastMonth) * 100);
 }
 
-// Estimated earnings per trip (₦1,500 base + ₦100/min)
-function estimateEarning(mins: number | undefined) {
-  return 1500 + (mins ?? 20) * 100;
-}
 
 function createStyles(t: Theme) {
   const isLight = t.bg === "#FFFFFF";
@@ -261,7 +257,9 @@ export default function RiderHistory() {
           const isDelivered = status === "delivered";
           const isCancelled = status === "cancelled";
           const duration = trip.actualDurationMinutes as number | undefined;
-          const earning = estimateEarning(duration);
+          // Real agreed fee for this trip — no estimates. Older trips without a
+          // zone fee show a dash instead of made-up money.
+          const fee = trip.riderFee as number | undefined;
           const pickupTime = trip.pickedUpAt ? fmtTime(trip.pickedUpAt as number) : null;
           const deliverTime = trip.deliveredAt ? fmtTime(trip.deliveredAt as number) : null;
 
@@ -272,17 +270,13 @@ export default function RiderHistory() {
                   <View style={styles.cancelledChip}>
                     <Text style={styles.cancelledChipText}>CANCELLED</Text>
                   </View>
-                ) : index % 5 === 3 ? (
-                  <View style={styles.expressChip}>
-                    <Text style={styles.expressChipText}>EXPRESS</Text>
-                  </View>
                 ) : (
                   <View style={styles.completedChip}>
                     <Text style={styles.completedChipText}>COMPLETED</Text>
                   </View>
                 )}
                 <Text style={isCancelled ? styles.tripAmountNeg : styles.tripAmount}>
-                  {isCancelled ? "—" : `+${fmtNaira(earning)}`}
+                  {isCancelled || !fee ? "—" : `+${fmtNaira(fee)}`}
                 </Text>
               </View>
 
@@ -323,7 +317,7 @@ export default function RiderHistory() {
               <View style={styles.tripFooter}>
                 <Text style={styles.tripDate}>{fmtDate(trip._creationTime as number)}</Text>
                 {duration ? (
-                  <Text style={styles.tripDuration}>{duration} mins total</Text>
+                  <Text style={styles.tripDuration}>{duration} min{duration === 1 ? "" : "s"} total</Text>
                 ) : null}
               </View>
             </View>

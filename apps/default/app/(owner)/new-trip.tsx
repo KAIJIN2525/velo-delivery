@@ -653,7 +653,7 @@ export default function NewTripScreen() {
       <View style={styles.mapSection}>
         <View style={styles.mapTrackingPill}>
           <View style={styles.mapTrackingDot} />
-          <Text style={styles.mapTrackingText}>LIVE TRACKING ACTIVE</Text>
+          <Text style={styles.mapTrackingText}>ROUTE PREVIEW</Text>
         </View>
 
         {Platform.OS !== "web" && MapView ? (
