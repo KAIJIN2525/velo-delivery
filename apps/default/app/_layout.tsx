@@ -2,9 +2,8 @@ import { ConvexReactClient } from "convex/react";
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { Stack } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import * as NavigationBar from "expo-navigation-bar";
+import { SystemBars } from "react-native-edge-to-edge";
 import { Platform } from "react-native";
-import { useEffect } from "react";
 import {
     useFonts,
     Lexend_400Regular,
@@ -42,18 +41,14 @@ export default function RootLayout() {
         Lexend_900Black,
     });
 
-    // Immersive: hide the Android nav bar; it reappears on swipe, then auto-hides.
-    useEffect(() => {
-        if (Platform.OS !== "android") return;
-        NavigationBar.setVisibilityAsync("hidden").catch(() => {});
-        NavigationBar.setBehaviorAsync("overlay-swipe").catch(() => {});
-    }, []);
-
     if (!fontsLoaded) return null; // native splash stays up until fonts are ready
     applyLexendDefault(); // patch before the tree renders so the first frame uses Lexend
 
     return (
         <ConvexAuthProvider client={convex} storage={isNative ? secureStorage : undefined}>
+            {/* Games-style sticky immersive: nav bar hidden; an opposite-edge swipe
+                peeks it temporarily, then it auto-hides again. */}
+            <SystemBars hidden={{ statusBar: false, navigationBar: true }} />
             <ToastProvider>
                 <ConfirmProvider>
                     <Stack screenOptions={{ headerShown: false }} />
