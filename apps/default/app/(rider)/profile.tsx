@@ -102,8 +102,10 @@ function createStyles(t: Theme) {
       backgroundColor: t.bgTertiary,
       alignItems: "center", justifyContent: "center",
     },
-    rowLabel: { flex: 1, fontSize: 14, color: t.text, fontWeight: "500" },
-    rowValue: { fontSize: 14, color: t.textSecondary },
+    rowLabel: { flexShrink: 0, fontSize: 14, color: t.text, fontWeight: "500" },
+    // Right side fills remaining space and right-aligns; long values truncate.
+    valueGroup: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6, minWidth: 0 },
+    rowValue: { flexShrink: 1, fontSize: 14, color: t.textSecondary, textAlign: "right" },
     statusDot: { width: 8, height: 8, borderRadius: 4 },
 
     signOutBtn: {
@@ -207,30 +209,36 @@ export default function RiderProfile() {
             <Ionicons name="call-outline" size={15} color={t.textSecondary} />
           </View>
           <Text style={styles.rowLabel}>Phone</Text>
-          <Text style={styles.rowValue}>{profile?.phone ?? "—"}</Text>
+          <View style={styles.valueGroup}>
+            <Text style={styles.rowValue} numberOfLines={1}>{profile?.phone ?? "—"}</Text>
+          </View>
         </View>
         <View style={styles.row}>
           <View style={styles.rowIcon}>
             <Ionicons name="bicycle-outline" size={15} color={t.textSecondary} />
           </View>
           <Text style={styles.rowLabel}>Vehicle</Text>
-          <Text style={styles.rowValue}>{vehicle}</Text>
+          <View style={styles.valueGroup}>
+            <Text style={styles.rowValue} numberOfLines={1}>{vehicle}</Text>
+          </View>
         </View>
         <View style={styles.row}>
           <View style={styles.rowIcon}>
             <Ionicons name="card-outline" size={15} color={t.textSecondary} />
           </View>
           <Text style={styles.rowLabel}>License Plate</Text>
-          <Text style={styles.rowValue}>{rider?.licensePlate ?? "—"}</Text>
+          <View style={styles.valueGroup}>
+            <Text style={styles.rowValue} numberOfLines={1}>{rider?.licensePlate ?? "—"}</Text>
+          </View>
         </View>
         <View style={[styles.row, styles.rowLast]}>
           <View style={styles.rowIcon}>
             <Ionicons name="radio-button-on-outline" size={15} color={t.textSecondary} />
           </View>
           <Text style={styles.rowLabel}>Status</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={styles.valueGroup}>
             <View style={[styles.statusDot, { backgroundColor: status.color }]} />
-            <Text style={styles.rowValue}>{status.label}</Text>
+            <Text style={styles.rowValue} numberOfLines={1}>{status.label}</Text>
           </View>
         </View>
       </View>
@@ -243,8 +251,8 @@ export default function RiderProfile() {
             <Ionicons name="wallet-outline" size={15} color={t.textSecondary} />
           </View>
           <Text style={styles.rowLabel}>Payout Account</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text style={styles.rowValue}>{rider?.recipientCode ? rider?.bankName ?? "Set up" : "Not set"}</Text>
+          <View style={styles.valueGroup}>
+            <Text style={styles.rowValue} numberOfLines={1}>{rider?.recipientCode ? rider?.bankName ?? "Set up" : "Not set"}</Text>
             <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
           </View>
         </TouchableOpacity>
@@ -253,7 +261,9 @@ export default function RiderProfile() {
             <Ionicons name="person-outline" size={15} color={t.textSecondary} />
           </View>
           <Text style={styles.rowLabel}>Edit Profile</Text>
-          <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
+          <View style={styles.valueGroup}>
+            <Ionicons name="chevron-forward" size={16} color={t.textTertiary} />
+          </View>
         </TouchableOpacity>
       </View>
 
