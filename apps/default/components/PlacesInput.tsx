@@ -38,6 +38,7 @@ export default function PlacesInput({
   const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [editing, setEditing] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleChangeText = useCallback(
@@ -70,6 +71,7 @@ export default function PlacesInput({
   async function handleSelectSuggestion(suggestion: PlaceSuggestion) {
     setShowDropdown(false);
     setSuggestions([]);
+    setEditing(false); // collapse to the full wrapping read-view
     onChangeText(suggestion.description);
 
     // Fetch the actual coordinates for this place. Keep the suggestion text the
@@ -90,48 +92,71 @@ export default function PlacesInput({
 
   const accentColor = iconColor ?? t.textSecondary;
 
+  function clear() {
+    onChangeText("");
+    onPlaceSelected("", 0, 0);
+    setSuggestions([]);
+    setShowDropdown(false);
+    setEditing(false);
+  }
+
+  // Once an address is settled (has a value and the user isn't typing), show it
+  // as a full wrapping read-view so long addresses are readable, not truncated.
+  const showReadView = !!value && !editing;
+
   return (
     <View>
       {label && (
         <Text style={[styles.label, { color: t.textSecondary }]}>{label}</Text>
       )}
 
-      <View
-        style={[
-          styles.inputRow,
-          {
-            borderColor: showDropdown && suggestions.length > 0 ? t.accent : t.border,
-            backgroundColor: t.bgSecondary,
-          },
-        ]}
-      >
-        <Ionicons name={icon} size={16} color={accentColor} style={styles.icon} />
-        <TextInput
-          style={[styles.input, { color: t.text }]}
-          placeholder={placeholder}
-          placeholderTextColor={t.placeholder}
-          value={value}
-          onChangeText={handleChangeText}
-          onBlur={() => setTimeout(() => setShowDropdown(false), 150)}
-          onFocus={() => value.length >= 3 && setShowDropdown(true)}
-          autoCorrect={false}
-          autoCapitalize="words"
-        />
-        {loading && <ActivityIndicator size="small" color={t.textTertiary} style={{ marginRight: 8 }} />}
-        {value.length > 0 && !loading && (
+      {showReadView ? (
+        <TouchableOpacity
+          style={[styles.inputRow, { alignItems: "flex-start", borderColor: t.border, backgroundColor: t.bgSecondary }]}
+          activeOpacity={0.7}
+          onPress={() => setEditing(true)}
+        >
+          <Ionicons name={icon} size={16} color={accentColor} style={[styles.icon, { marginTop: 14 }]} />
+          <Text style={[styles.input, { color: t.text }]}>{value}</Text>
           <TouchableOpacity
-            onPress={() => {
-              onChangeText("");
-              onPlaceSelected("", 0, 0);
-              setSuggestions([]);
-              setShowDropdown(false);
-            }}
+            onPress={clear}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{ marginTop: 14 }}
           >
             <Ionicons name="close-circle" size={16} color={t.textTertiary} />
           </TouchableOpacity>
-        )}
-      </View>
+        </TouchableOpacity>
+      ) : (
+        <View
+          style={[
+            styles.inputRow,
+            {
+              borderColor: showDropdown && suggestions.length > 0 ? t.accent : t.border,
+              backgroundColor: t.bgSecondary,
+            },
+          ]}
+        >
+          <Ionicons name={icon} size={16} color={accentColor} style={styles.icon} />
+          <TextInput
+            style={[styles.input, { color: t.text }]}
+            placeholder={placeholder}
+            placeholderTextColor={t.placeholder}
+            value={value}
+            autoFocus={editing}
+            onChangeText={handleChangeText}
+            onBlur={() => { setEditing(false); setTimeout(() => setShowDropdown(false), 150); }}
+            onFocus={() => { setEditing(true); if (value.length >= 3) setShowDropdown(true); }}
+            autoCorrect={false}
+            autoCapitalize="words"
+          />
+          {loading && <ActivityIndicator size="small" color={t.textTertiary} style={{ marginRight: 8 }} />}
+          {value.length > 0 && !loading && (
+            <TouchableOpacity onPress={clear} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Ionicons name="close-circle" size={16} color={t.textTertiary} />
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
 
       {/* Suggestions dropdown */}
       {showDropdown && suggestions.length > 0 && (
