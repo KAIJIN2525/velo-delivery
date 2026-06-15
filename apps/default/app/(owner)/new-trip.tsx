@@ -311,6 +311,7 @@ export default function NewTripScreen() {
   const createTrip = useMutation(api.trips.createTrip);
   const createCustomer = useMutation(api.customers.createCustomer);
   const getRoute = useAction(api.maps.getRoute);
+  const geocode = useAction(api.maps.geocode);
 
   const [customerSearch, setCustomerSearch] = useState("");
   const [selectedCustomerId, setSelectedCustomerId] = useState<Id<"customers"> | null>(null);
@@ -338,6 +339,27 @@ export default function NewTripScreen() {
   const selectedCustomer = customers.find((c) => c._id === selectedCustomerId);
   const selectedRider = availableRiders.find((r) => r._id === selectedRiderId);
   const selectedZone = zones.find((z) => z._id === selectedZoneId);
+
+  // Fallback geocoding: if an address is present but has no coordinates (typed
+  // and not tapped from autocomplete, or auto-filled from a saved contact),
+  // resolve it after a short pause so both ends get coords → route can draw.
+  useEffect(() => {
+    if (!pickupAddress.trim() || pickupLat !== 0) return;
+    const id = setTimeout(async () => {
+      const g = await geocode({ address: pickupAddress }).catch(() => null);
+      if (g) { setPickupLat(g.lat); setPickupLng(g.lng); }
+    }, 800);
+    return () => clearTimeout(id);
+  }, [pickupAddress, pickupLat]);
+
+  useEffect(() => {
+    if (!dropoffAddress.trim() || dropoffLat !== 0) return;
+    const id = setTimeout(async () => {
+      const g = await geocode({ address: dropoffAddress }).catch(() => null);
+      if (g) { setDropoffLat(g.lat); setDropoffLng(g.lng); }
+    }, 800);
+    return () => clearTimeout(id);
+  }, [dropoffAddress, dropoffLat]);
 
   // Fetch route preview (polyline + real distance/ETA) when both coords are set
   useEffect(() => {
@@ -438,7 +460,12 @@ export default function NewTripScreen() {
     }
   }
 
-  const mapRegion = { latitude: 6.5244, longitude: 3.3792, latitudeDelta: 0.05, longitudeDelta: 0.05 };
+  // Centre on whichever end is resolved; once both are, fitToCoordinates takes over.
+  const focusPoint =
+    pickupLat !== 0 ? { latitude: pickupLat, longitude: pickupLng }
+    : dropoffLat !== 0 ? { latitude: dropoffLat, longitude: dropoffLng }
+    : { latitude: 6.5244, longitude: 3.3792 };
+  const mapRegion = { ...focusPoint, latitudeDelta: 0.05, longitudeDelta: 0.05 };
 
   const content = (
     <ScrollView style={styles.main} showsVerticalScrollIndicator={false}>

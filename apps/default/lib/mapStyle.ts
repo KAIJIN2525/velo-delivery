@@ -13,18 +13,58 @@ export const VELO_MAP_STYLE = [
   { elementType: "labels.text.stroke", stylers: [{ color: "#101b2c" }] },
   { elementType: "labels.icon", stylers: [{ visibility: "off" }] },
   // Area / neighbourhood names — brighter so they stand out
-  { featureType: "administrative.locality", elementType: "labels.text.fill", stylers: [{ color: "#dbe7f5" }] },
-  { featureType: "administrative.neighborhood", elementType: "labels.text.fill", stylers: [{ color: "#c4d3e6" }] },
+  {
+    featureType: "administrative.locality",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#dbe7f5" }],
+  },
+  {
+    featureType: "administrative.neighborhood",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#c4d3e6" }],
+  },
   // Hide business clutter, keep parks as landmarks
   { featureType: "poi.business", stylers: [{ visibility: "off" }] },
-  { featureType: "poi.park", elementType: "geometry", stylers: [{ color: "#16352a" }] },
-  { featureType: "poi.park", elementType: "labels.text.fill", stylers: [{ color: "#74a98a" }] },
+  {
+    featureType: "poi.park",
+    elementType: "geometry",
+    stylers: [{ color: "#16352a" }],
+  },
+  {
+    featureType: "poi.park",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#74a98a" }],
+  },
   // Roads — readable street names
-  { featureType: "road", elementType: "geometry", stylers: [{ color: "#33455e" }] },
-  { featureType: "road", elementType: "labels.text.fill", stylers: [{ color: "#b3c3d9" }] },
-  { featureType: "road.highway", elementType: "geometry", stylers: [{ color: "#46618a" }] },
-  { featureType: "road.highway", elementType: "labels.text.fill", stylers: [{ color: "#e3edf9" }] },
+  {
+    featureType: "road",
+    elementType: "geometry",
+    stylers: [{ color: "#33455e" }],
+  },
+  {
+    featureType: "road",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#b3c3d9" }],
+  },
+  {
+    featureType: "road.highway",
+    elementType: "geometry",
+    stylers: [{ color: "#46618a" }],
+  },
+  {
+    featureType: "road.highway",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#e3edf9" }],
+  },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0a1320" }] },
-  { featureType: "water", elementType: "labels.text.fill", stylers: [{ color: "#51719c" }] },
+  {
+    featureType: "water",
+    elementType: "geometry",
+    stylers: [{ color: "#0a1320" }],
+  },
+  {
+    featureType: "water",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#51719c" }],
+  },
 ];
