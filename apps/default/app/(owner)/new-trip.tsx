@@ -385,6 +385,20 @@ export default function NewTripScreen() {
     });
   }, [routePoints]);
 
+  // Before both ends are set (no route yet), centre on whichever end is
+  // resolved so the confirmed marker is visible. Camera moves imperatively —
+  // the map stays uncontrolled so it never freezes (the route-fit takes over
+  // once both ends exist).
+  useEffect(() => {
+    if (!mapRef.current) return;
+    if (pickupLat !== 0 && dropoffLat !== 0) return; // fit effect handles both
+    const p =
+      pickupLat !== 0 ? { latitude: pickupLat, longitude: pickupLng }
+      : dropoffLat !== 0 ? { latitude: dropoffLat, longitude: dropoffLng }
+      : null;
+    if (p) mapRef.current.animateCamera?.({ center: p }, { duration: 500 });
+  }, [pickupLat, pickupLng, dropoffLat, dropoffLng]);
+
   const filteredCustomers = customerSearch
     ? customers.filter((c) => c.name.toLowerCase().includes(customerSearch.toLowerCase()))
     : customers;
@@ -687,7 +701,6 @@ export default function NewTripScreen() {
           <MapView
             ref={mapRef}
             style={styles.mapView}
-            region={routePoints.length > 1 ? undefined : mapRegion}
             initialRegion={mapRegion}
             customMapStyle={VELO_MAP_STYLE}
           >
