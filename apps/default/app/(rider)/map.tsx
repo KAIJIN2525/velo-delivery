@@ -12,6 +12,8 @@ import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, type Theme } from "../../lib/theme";
 import { VELO_MAP_STYLE } from "../../lib/mapStyle";
+import SmoothMarker from "../../components/SmoothMarker";
+import { trimRoute } from "../../lib/route";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
 let MapView: React.ComponentType<{
@@ -45,7 +47,6 @@ if (Platform.OS !== "web") {
   Polyline = maps.Polyline;
 }
 
-
 function createStyles(t: Theme) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: t.bg },
@@ -70,10 +71,14 @@ function createStyles(t: Theme) {
     mapSub: { fontSize: 13, color: t.textSecondary },
     // Rider marker — rounded circle, same style as the dashboard mini-map
     riderMarker: {
-      width: 44, height: 44, borderRadius: 22,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       backgroundColor: "#000000",
-      alignItems: "center", justifyContent: "center",
-      borderWidth: 2.5, borderColor: "#FFFFFF",
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 2.5,
+      borderColor: "#FFFFFF",
     },
     // Bottom route cards
     tripInfo: {
@@ -95,8 +100,18 @@ function createStyles(t: Theme) {
     },
     routeBtnDot: { width: 10, height: 10, borderRadius: 5 },
     routeContent: { flex: 1 },
-    routeBtnLabel: { fontSize: 10, fontWeight: "800", color: t.textSecondary, letterSpacing: 0.5 },
-    routeBtnAddr: { fontSize: 14, color: t.text, fontWeight: "600", marginTop: 2 },
+    routeBtnLabel: {
+      fontSize: 10,
+      fontWeight: "800",
+      color: t.textSecondary,
+      letterSpacing: 0.5,
+    },
+    routeBtnAddr: {
+      fontSize: 14,
+      color: t.text,
+      fontWeight: "600",
+      marginTop: 2,
+    },
     routeBtnNav: {
       flexDirection: "row",
       alignItems: "center",
@@ -131,7 +146,9 @@ export default function RiderMapScreen() {
 
   const mapRef = useRef<any>(null);
   const focusedOnce = useRef(false);
-  const [routePoints, setRoutePoints] = useState<{ latitude: number; longitude: number }[]>([]);
+  const [routePoints, setRoutePoints] = useState<
+    { latitude: number; longitude: number }[]
+  >([]);
 
   const riderLat = rider?.currentLatitude ?? null;
   const riderLng = rider?.currentLongitude ?? null;
@@ -141,10 +158,14 @@ export default function RiderMapScreen() {
   // Before pickup, the leg is rider → pickup; afterwards rider → dropoff.
   const headingToPickup = status === "pending" || status === "assigned";
   const destLat = activeTrip
-    ? ((headingToPickup ? activeTrip.pickupLat : activeTrip.dropoffLat) as number)
+    ? ((headingToPickup
+        ? activeTrip.pickupLat
+        : activeTrip.dropoffLat) as number)
     : null;
   const destLng = activeTrip
-    ? ((headingToPickup ? activeTrip.pickupLng : activeTrip.dropoffLng) as number)
+    ? ((headingToPickup
+        ? activeTrip.pickupLng
+        : activeTrip.dropoffLng) as number)
     : null;
 
   // Fetch the real road route for the current leg (re-fetches as the rider moves)
@@ -154,26 +175,45 @@ export default function RiderMapScreen() {
       return;
     }
     let cancelled = false;
-    getDirections({ originLat: riderLat!, originLng: riderLng!, destLat, destLng })
-      .then((pts) => { if (!cancelled) setRoutePoints(pts); })
-      .catch(() => { if (!cancelled) setRoutePoints([]); });
-    return () => { cancelled = true; };
+    getDirections({
+      originLat: riderLat!,
+      originLng: riderLng!,
+      destLat,
+      destLng,
+    })
+      .then((pts) => {
+        if (!cancelled) setRoutePoints(pts);
+      })
+      .catch(() => {
+        if (!cancelled) setRoutePoints([]);
+      });
+    return () => {
+      cancelled = true;
+    };
     // Re-route when the leg changes or the rider has moved meaningfully
-  }, [destLat, destLng, hasGPS, Math.round((riderLat ?? 0) * 500), Math.round((riderLng ?? 0) * 500)]);
+  }, [
+    destLat,
+    destLng,
+    hasGPS,
+    Math.round((riderLat ?? 0) * 500),
+    Math.round((riderLng ?? 0) * 500),
+  ]);
 
   // Camera follows the rider only while idle — with an active trip the camera
-  // fits the route instead, so GPS updates don't fight the view.
+  // fits the route instead, so GPS updates don't fight the view. Pan only
+  // (animateCamera center) so the rider's chosen zoom is preserved.
   useEffect(() => {
     if (!mapRef.current || !hasGPS || activeTrip) return;
-    mapRef.current.animateToRegion(
-      { latitude: riderLat!, longitude: riderLng!, latitudeDelta: 0.03, longitudeDelta: 0.03 },
-      800
+    mapRef.current.animateCamera?.(
+      { center: { latitude: riderLat!, longitude: riderLng! } },
+      { duration: 800 },
     );
   }, [riderLat, riderLng, !!activeTrip]);
 
   // Fit the whole current leg (Uber-style) whenever the route updates
   useEffect(() => {
-    if (!mapRef.current || routePoints.length < 2 || focusedOnce.current) return;
+    if (!mapRef.current || routePoints.length < 2 || focusedOnce.current)
+      return;
     mapRef.current.fitToCoordinates(routePoints, {
       edgePadding: { top: 60, right: 60, bottom: 60, left: 60 },
       animated: true,
@@ -183,8 +223,12 @@ export default function RiderMapScreen() {
   // Honor ?focus=pickup|dropoff from the NAVIGATE buttons (once per visit)
   useEffect(() => {
     if (!activeTrip || !focus || focusedOnce.current) return;
-    const lat = (focus === "dropoff" ? activeTrip.dropoffLat : activeTrip.pickupLat) as number;
-    const lng = (focus === "dropoff" ? activeTrip.dropoffLng : activeTrip.pickupLng) as number;
+    const lat = (
+      focus === "dropoff" ? activeTrip.dropoffLat : activeTrip.pickupLat
+    ) as number;
+    const lng = (
+      focus === "dropoff" ? activeTrip.dropoffLng : activeTrip.pickupLng
+    ) as number;
     if (!lat || !lng) return;
     focusedOnce.current = true;
     // Slight delay so the MapView is mounted before we move the camera
@@ -195,8 +239,13 @@ export default function RiderMapScreen() {
     if (!mapRef.current || !lat || !lng) return;
     focusedOnce.current = true; // user picked a spot — don't auto-refit over it
     mapRef.current.animateToRegion(
-      { latitude: lat, longitude: lng, latitudeDelta: 0.02, longitudeDelta: 0.02 },
-      600
+      {
+        latitude: lat,
+        longitude: lng,
+        latitudeDelta: 0.02,
+        longitudeDelta: 0.02,
+      },
+      600,
     );
   }
 
@@ -213,8 +262,12 @@ export default function RiderMapScreen() {
         <Text style={styles.title}>Route Map</Text>
         <Text style={styles.subtitle}>
           {activeTrip
-            ? headingToPickup ? "Heading to pickup" : "Heading to dropoff"
-            : hasGPS ? "You're on the map — waiting for a dispatch" : "Waiting for GPS…"}
+            ? headingToPickup
+              ? "Heading to pickup"
+              : "Heading to dropoff"
+            : hasGPS
+              ? "You're on the map — waiting for a dispatch"
+              : "Waiting for GPS…"}
         </Text>
       </View>
 
@@ -227,26 +280,37 @@ export default function RiderMapScreen() {
             customMapStyle={VELO_MAP_STYLE}
             mapPadding={{ top: 0, right: 0, bottom: 28, left: 8 }}
           >
-            {/* Road route for the current leg */}
+            {/* Road route for the current leg — trimmed so it shrinks behind
+                the rider as they advance, between server re-fetches */}
             {routePoints.length > 1 && Polyline && (
-              <Polyline coordinates={routePoints} strokeColor="#3B82F6" strokeWidth={4} />
+              <Polyline
+                coordinates={trimRoute(
+                  routePoints,
+                  hasGPS ? { latitude: riderLat!, longitude: riderLng! } : null,
+                )}
+                strokeColor="#3B82F6"
+                strokeWidth={4}
+              />
             )}
-            {/* Rider — same bike-box marker as the owner dashboard */}
+            {/* Rider — same bike-box marker, glides between GPS updates */}
             {hasGPS && (
-              <Marker
-                coordinate={{ latitude: riderLat!, longitude: riderLng! }}
-                anchor={{ x: 0.5, y: 0.5 }}
+              <SmoothMarker
+                latitude={riderLat!}
+                longitude={riderLng!}
                 title="You"
               >
                 <View style={styles.riderMarker}>
                   <Ionicons name="bicycle" size={22} color="#FFFFFF" />
                 </View>
-              </Marker>
+              </SmoothMarker>
             )}
             {/* Pickup + dropoff for the active trip */}
             {activeTrip && (activeTrip.pickupLat as number) !== 0 && (
               <Marker
-                coordinate={{ latitude: activeTrip.pickupLat as number, longitude: activeTrip.pickupLng as number }}
+                coordinate={{
+                  latitude: activeTrip.pickupLat as number,
+                  longitude: activeTrip.pickupLng as number,
+                }}
                 title="Pickup"
                 description={activeTrip.pickupAddress as string}
                 pinColor="#16A34A"
@@ -254,7 +318,10 @@ export default function RiderMapScreen() {
             )}
             {activeTrip && (activeTrip.dropoffLat as number) !== 0 && (
               <Marker
-                coordinate={{ latitude: activeTrip.dropoffLat as number, longitude: activeTrip.dropoffLng as number }}
+                coordinate={{
+                  latitude: activeTrip.dropoffLat as number,
+                  longitude: activeTrip.dropoffLng as number,
+                }}
                 title="Dropoff"
                 description={activeTrip.dropoffAddress as string}
                 pinColor="#DC2626"
@@ -274,12 +341,21 @@ export default function RiderMapScreen() {
         <View style={styles.tripInfo}>
           <TouchableOpacity
             style={styles.routeBtn}
-            onPress={() => focusOn(activeTrip.pickupLat as number, activeTrip.pickupLng as number)}
+            onPress={() =>
+              focusOn(
+                activeTrip.pickupLat as number,
+                activeTrip.pickupLng as number,
+              )
+            }
           >
-            <View style={[styles.routeBtnDot, { backgroundColor: t.success }]} />
+            <View
+              style={[styles.routeBtnDot, { backgroundColor: t.success }]}
+            />
             <View style={styles.routeContent}>
               <Text style={styles.routeBtnLabel}>PICKUP</Text>
-              <Text style={styles.routeBtnAddr} numberOfLines={1}>{activeTrip.pickupAddress}</Text>
+              <Text style={styles.routeBtnAddr} numberOfLines={1}>
+                {activeTrip.pickupAddress}
+              </Text>
             </View>
             <View style={styles.routeBtnNav}>
               <Ionicons name="locate-outline" size={13} color={t.bg} />
@@ -288,12 +364,19 @@ export default function RiderMapScreen() {
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.routeBtn}
-            onPress={() => focusOn(activeTrip.dropoffLat as number, activeTrip.dropoffLng as number)}
+            onPress={() =>
+              focusOn(
+                activeTrip.dropoffLat as number,
+                activeTrip.dropoffLng as number,
+              )
+            }
           >
             <View style={[styles.routeBtnDot, { backgroundColor: t.danger }]} />
             <View style={styles.routeContent}>
               <Text style={styles.routeBtnLabel}>DROPOFF</Text>
-              <Text style={styles.routeBtnAddr} numberOfLines={1}>{activeTrip.dropoffAddress}</Text>
+              <Text style={styles.routeBtnAddr} numberOfLines={1}>
+                {activeTrip.dropoffAddress}
+              </Text>
             </View>
             <View style={styles.routeBtnNav}>
               <Ionicons name="locate-outline" size={13} color={t.bg} />
@@ -304,7 +387,9 @@ export default function RiderMapScreen() {
       ) : (
         <View style={styles.noTrip}>
           <Ionicons name="bicycle-outline" size={28} color={t.textTertiary} />
-          <Text style={styles.noTripText}>No active trip. Accept a dispatch to see your route.</Text>
+          <Text style={styles.noTripText}>
+            No active trip. Accept a dispatch to see your route.
+          </Text>
         </View>
       )}
     </View>

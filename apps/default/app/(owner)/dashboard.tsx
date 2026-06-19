@@ -17,14 +17,13 @@ import { Ionicons } from "@expo/vector-icons";
 import OwnerSidebar from "../../components/OwnerSidebar";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { VELO_MAP_STYLE } from "../../lib/mapStyle";
+import SmoothMarker from "../../components/SmoothMarker";
 
 // ─── Map (native only) ──────────────────────────────────────────────────────
-let MapView: React.ComponentType<{ style?: object; region?: object; initialRegion?: object; customMapStyle?: object[]; children?: React.ReactNode }> | null = null;
-let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; title?: string; anchor?: { x: number; y: number }; children?: React.ReactNode }> | null = null;
+let MapView: React.ComponentType<{ ref?: React.Ref<any>; style?: object; region?: object; initialRegion?: object; customMapStyle?: object[]; children?: React.ReactNode }> | null = null;
 if (Platform.OS !== "web") {
   const maps = require("react-native-maps");
   MapView = maps.default;
-  Marker = maps.Marker;
 }
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -258,14 +257,28 @@ export default function OwnerDashboard() {
     ? ((cancelled.length / allTrips.length) * 100).toFixed(1)
     : "0.0";
 
-  // Map region
-  const mapRegion = locatedRiders.length
+  // Map: uncontrolled camera set once, then fit all riders into view a single
+  // time. Markers glide to new positions on their own (no region prop → no snap).
+  const mapInitialRegion = locatedRiders.length
     ? {
         latitude: locatedRiders.reduce((s, r) => s + r.currentLatitude!, 0) / locatedRiders.length,
         longitude: locatedRiders.reduce((s, r) => s + r.currentLongitude!, 0) / locatedRiders.length,
         latitudeDelta: 0.08, longitudeDelta: 0.08,
       }
     : { latitude: 6.5244, longitude: 3.3792, latitudeDelta: 0.08, longitudeDelta: 0.08 };
+
+  const mapRef = useRef<any>(null);
+  const didFitMap = useRef(false);
+  useEffect(() => {
+    if (didFitMap.current || locatedRiders.length === 0 || !mapRef.current) return;
+    didFitMap.current = true;
+    setTimeout(() => {
+      mapRef.current?.fitToCoordinates?.(
+        locatedRiders.map((r) => ({ latitude: r.currentLatitude!, longitude: r.currentLongitude! })),
+        { edgePadding: { top: 50, right: 50, bottom: 50, left: 50 }, animated: true },
+      );
+    }, 500);
+  }, [locatedRiders.length]);
 
   const dateLabel = new Date().toLocaleDateString("en-US", {
     weekday: undefined, year: "numeric", month: "long", day: "numeric",
@@ -344,19 +357,19 @@ export default function OwnerDashboard() {
           <Text style={styles.mapPillText}>LIVE FLEET MAP</Text>
         </View>
 
-        {Platform.OS !== "web" && MapView && Marker ? (
-          <MapView style={styles.mapView} region={mapRegion} initialRegion={mapRegion} customMapStyle={VELO_MAP_STYLE}>
+        {Platform.OS !== "web" && MapView ? (
+          <MapView ref={mapRef} style={styles.mapView} initialRegion={mapInitialRegion} customMapStyle={VELO_MAP_STYLE}>
             {locatedRiders.map((rider) => (
-              <Marker
+              <SmoothMarker
                 key={rider._id}
-                coordinate={{ latitude: rider.currentLatitude!, longitude: rider.currentLongitude! }}
+                latitude={rider.currentLatitude!}
+                longitude={rider.currentLongitude!}
                 title={rider.name}
-                anchor={{ x: 0.5, y: 0.5 }}
               >
                 <View style={styles.markerBubble}>
                   <Ionicons name="bicycle" size={16} color="#FFFFFF" />
                 </View>
-              </Marker>
+              </SmoothMarker>
             ))}
           </MapView>
         ) : (

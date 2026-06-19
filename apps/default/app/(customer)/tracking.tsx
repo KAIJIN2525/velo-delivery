@@ -9,12 +9,14 @@ import {
   Platform,
   TouchableOpacity,
 } from "react-native";
-import { useQuery, useMutation } from "convex/react";
+import { useQuery, useMutation, useAction } from "convex/react";
 import { useRouter } from "expo-router";
 import { api } from "@/convex/_generated/api";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, statusBadge, type Theme } from "../../lib/theme";
 import { VELO_MAP_STYLE } from "../../lib/mapStyle";
+import SmoothMarker from "../../components/SmoothMarker";
+import { trimRoute, type LatLng } from "../../lib/route";
 
 // react-native-maps only works on native
 let MapView: React.ComponentType<{
@@ -305,16 +307,30 @@ export default function CustomerTracking() {
     return () => clearInterval(id);
   }, []);
 
-  // Smoothly follow the rider as they move
+  // Camera: fit rider + destination into view once, then smoothly FOLLOW the
+  // rider (panning only — keeps the customer's current zoom, like Uber).
   const riderLat = activeTrip?.riderCurrentLat as number | null;
   const riderLng = activeTrip?.riderCurrentLng as number | null;
+  const dropLat = activeTrip?.dropoffLat as number | undefined;
+  const dropLng = activeTrip?.dropoffLng as number | undefined;
+  const didFitCam = useRef(false);
   useEffect(() => {
     if (!mapRef.current || !riderLat || !riderLng) return;
-    mapRef.current.animateToRegion(
-      { latitude: riderLat, longitude: riderLng, latitudeDelta: 0.03, longitudeDelta: 0.03 },
-      1000  // 1-second smooth pan
-    );
-  }, [riderLat, riderLng]);
+    if (!didFitCam.current && dropLat && dropLng) {
+      didFitCam.current = true;
+      setTimeout(() => {
+        mapRef.current?.fitToCoordinates?.(
+          [
+            { latitude: riderLat, longitude: riderLng },
+            { latitude: dropLat, longitude: dropLng },
+          ],
+          { edgePadding: { top: 60, right: 60, bottom: 80, left: 60 }, animated: true },
+        );
+      }, 400);
+      return;
+    }
+    mapRef.current.animateCamera?.({ center: { latitude: riderLat, longitude: riderLng } }, { duration: 1000 });
+  }, [riderLat, riderLng, dropLat, dropLng]);
 
   if (activeTrip === undefined) {
     return (
@@ -473,67 +489,6 @@ function StatusBanner({
 }
 
 
-/**
- * Rider marker that glides smoothly between GPS updates (Uber-style) instead of
- * jumping. Uses plain Animated + a listener (no native AnimatedRegion), so it's
- * architecture-safe; re-renders are isolated to this component, not the MapView.
- */
-function AnimatedRiderMarker({
-  latitude,
-  longitude,
-  title,
-  description,
-}: {
-  latitude: number;
-  longitude: number;
-  title?: string;
-  description?: string;
-}) {
-  const animLat = useRef(new Animated.Value(latitude)).current;
-  const animLng = useRef(new Animated.Value(longitude)).current;
-  const [pos, setPos] = useState({ latitude, longitude });
-  const seeded = useRef(false);
-
-  useEffect(() => {
-    const idLat = animLat.addListener(({ value }) => setPos((p) => ({ ...p, latitude: value })));
-    const idLng = animLng.addListener(({ value }) => setPos((p) => ({ ...p, longitude: value })));
-    return () => {
-      animLat.removeListener(idLat);
-      animLng.removeListener(idLng);
-    };
-  }, [animLat, animLng]);
-
-  useEffect(() => {
-    if (!seeded.current) {
-      seeded.current = true;
-      animLat.setValue(latitude);
-      animLng.setValue(longitude);
-      setPos({ latitude, longitude });
-      return;
-    }
-    Animated.timing(animLat, { toValue: latitude, duration: 1200, useNativeDriver: false }).start();
-    Animated.timing(animLng, { toValue: longitude, duration: 1200, useNativeDriver: false }).start();
-  }, [latitude, longitude, animLat, animLng]);
-
-  const M = Marker;
-  if (!M) return null;
-  return (
-    <M coordinate={pos} title={title} description={description} anchor={{ x: 0.5, y: 0.5 }}>
-      {/* Rounded-circle rider marker — same style as the dashboard mini-map */}
-      <View
-        style={{
-          width: 44, height: 44, borderRadius: 22,
-          backgroundColor: "#000000",
-          alignItems: "center", justifyContent: "center",
-          borderWidth: 2.5, borderColor: "#FFFFFF",
-        }}
-      >
-        <Ionicons name="bicycle" size={22} color="#FFFFFF" />
-      </View>
-    </M>
-  );
-}
-
 function LiveMap({
   trip,
   t,
@@ -545,6 +500,7 @@ function LiveMap({
   t: Theme;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const getRoute = useAction(api.maps.getRoute);
   const riderLat = trip.riderCurrentLat as number | null;
   const riderLng = trip.riderCurrentLng as number | null;
   const dropLat = trip.dropoffLat as number;
@@ -554,6 +510,39 @@ function LiveMap({
 
   const eta = getETA(trip);
   const status = trip.status as string;
+
+  // Real road route (rider → destination). Fetched once, then trimmed locally
+  // as the rider advances. Re-fetched only when the rider strays far from it
+  // (a turn missed / new road) so we don't hammer the Directions API.
+  const [routePoints, setRoutePoints] = useState<LatLng[]>([]);
+  const routeOrigin = useRef<LatLng | null>(null);
+  useEffect(() => {
+    if (!hasRiderGPS || !hasDestCoords) return;
+    const rider = { latitude: riderLat!, longitude: riderLng! };
+    // Re-fetch if we have no route yet, or the rider moved >400m from where the
+    // current route started.
+    const far =
+      routeOrigin.current &&
+      Math.hypot(rider.latitude - routeOrigin.current.latitude, rider.longitude - routeOrigin.current.longitude) >
+        0.0036; // ~400m in degrees
+    if (routePoints.length > 0 && !far) return;
+    routeOrigin.current = rider;
+    getRoute({ originLat: rider.latitude, originLng: rider.longitude, destLat: dropLat, destLng: dropLng })
+      .then((res: any) => {
+        if (res?.points?.length) setRoutePoints(res.points);
+      })
+      .catch(() => {});
+  }, [riderLat, riderLng, dropLat, dropLng, hasRiderGPS, hasDestCoords]);
+
+  // Polyline coordinates: the trimmed road route if we have one, else a straight
+  // fallback so there's always a visible path rider → destination.
+  const riderPos = hasRiderGPS ? { latitude: riderLat!, longitude: riderLng! } : null;
+  const routeCoords =
+    routePoints.length > 1
+      ? trimRoute(routePoints, riderPos)
+      : hasRiderGPS && hasDestCoords
+      ? [{ latitude: riderLat!, longitude: riderLng! }, { latitude: dropLat, longitude: dropLng }]
+      : [];
 
   // Map center — prefer rider location, fall back to dropoff, then default
   const center = hasRiderGPS
@@ -591,31 +580,33 @@ function LiveMap({
       <MapView
         ref={mapRef}
         style={{ flex: 1 }}
-        region={region}
         initialRegion={region}
         customMapStyle={VELO_MAP_STYLE}
         mapPadding={{ top: 0, right: 0, bottom: 40, left: 8 }}
       >
-        {/* Dashed route line: rider → dropoff */}
-        {hasRiderGPS && hasDestCoords && Polyline && (
-          <Polyline
-            coordinates={[
-              { latitude: riderLat!, longitude: riderLng! },
-              { latitude: dropLat, longitude: dropLng },
-            ]}
-            strokeColor="#3B82F6"
-            strokeWidth={3}
-            lineDashPattern={[10, 5]}
-          />
+        {/* Live route along real roads, shrinking as the rider advances */}
+        {routeCoords.length > 1 && Polyline && (
+          <Polyline coordinates={routeCoords} strokeColor="#3B82F6" strokeWidth={4} />
         )}
         {/* Rider's current position — glides smoothly between GPS updates */}
         {hasRiderGPS && (
-          <AnimatedRiderMarker
+          <SmoothMarker
             latitude={riderLat!}
             longitude={riderLng!}
             title="Your Rider"
-            description={`${trip.riderVehicle as string} · ${trip.riderName as string}`}
-          />
+            duration={1200}
+          >
+            <View
+              style={{
+                width: 44, height: 44, borderRadius: 22,
+                backgroundColor: "#000000",
+                alignItems: "center", justifyContent: "center",
+                borderWidth: 2.5, borderColor: "#FFFFFF",
+              }}
+            >
+              <Ionicons name="bicycle" size={22} color="#FFFFFF" />
+            </View>
+          </SmoothMarker>
         )}
         {/* Dropoff destination */}
         {hasDestCoords && (

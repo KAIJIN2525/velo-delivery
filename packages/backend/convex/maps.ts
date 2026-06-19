@@ -146,17 +146,26 @@ export const getRoute = action({
       `?origin=${originLat},${originLng}` +
       `&destination=${destLat},${destLng}` +
       `&key=${apiKey()}` +
-      `&mode=driving`;
+      `&mode=driving` +
+      // Live traffic: with a departure time Google returns duration_in_traffic,
+      // so the ETA reflects current congestion (Uber/Bolt parity).
+      `&departure_time=now` +
+      `&traffic_model=best_guess`;
     const res = await fetch(url);
     const data = (await res.json()) as { status: string; routes?: any[] };
     if (data.status !== "OK") return null;
     const route = data.routes?.[0];
     const encoded = route?.overview_polyline?.points as string | undefined;
     const leg = route?.legs?.[0];
+    // Prefer the traffic-aware duration when present, else the free-flow one.
+    const durationSecs =
+      (leg?.duration_in_traffic?.value as number | undefined) ??
+      (leg?.duration?.value as number | undefined) ??
+      0;
     return {
       points: encoded ? decodePolyline(encoded) : [],
       distanceKm: Math.round(((leg?.distance?.value as number | undefined) ?? 0) / 100) / 10,
-      durationMinutes: Math.max(1, Math.round(((leg?.duration?.value as number | undefined) ?? 0) / 60)),
+      durationMinutes: Math.max(1, Math.round(durationSecs / 60)),
     };
   },
 });
