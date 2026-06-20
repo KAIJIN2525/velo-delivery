@@ -26,7 +26,7 @@ import { VELO_MAP_STYLE } from "../../lib/mapStyle";
 
 // ─── react-native-maps (native only) ────────────────────────────────────────
 let MapView: React.ComponentType<{ ref?: React.Ref<any>; style?: object; region?: object; initialRegion?: object; mapType?: string; customMapStyle?: object[]; children?: React.ReactNode }> | null = null;
-let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; title?: string; pinColor?: string }> | null = null;
+let Marker: React.ComponentType<{ coordinate: { latitude: number; longitude: number }; title?: string; pinColor?: string; anchor?: { x: number; y: number }; tracksViewChanges?: boolean; children?: React.ReactNode }> | null = null;
 let Polyline: React.ComponentType<{ coordinates: { latitude: number; longitude: number }[]; strokeColor?: string; strokeWidth?: number }> | null = null;
 
 if (Platform.OS !== "web") {
@@ -169,6 +169,35 @@ function createStyles(t: Theme) {
     mapPlaceholder: {
       flex: 1, backgroundColor: "#1a1a2e",
       alignItems: "center", justifyContent: "center",
+    },
+    // Uber-style endpoint markers + on-route ETA bubble
+    originMarker: {
+      width: 22, height: 22, borderRadius: 11,
+      backgroundColor: "rgba(37,99,235,0.25)",
+      alignItems: "center", justifyContent: "center",
+    },
+    originDot: {
+      width: 12, height: 12, borderRadius: 6,
+      backgroundColor: "#2563EB", borderWidth: 2.5, borderColor: "#FFFFFF",
+    },
+    destMarker: {
+      width: 30, height: 30, borderRadius: 15,
+      backgroundColor: "#DC2626",
+      alignItems: "center", justifyContent: "center",
+      borderWidth: 2, borderColor: "#FFFFFF",
+    },
+    etaBubble: { alignItems: "center" },
+    etaBubbleText: {
+      backgroundColor: "#000000", color: "#FFFFFF",
+      fontSize: 12, fontWeight: "800",
+      paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8,
+      overflow: "hidden",
+    },
+    etaBubbleTail: {
+      width: 0, height: 0,
+      borderLeftWidth: 5, borderRightWidth: 5, borderTopWidth: 6,
+      borderLeftColor: "transparent", borderRightColor: "transparent",
+      borderTopColor: "#000000", marginTop: -1,
     },
     mapTrackingPill: {
       position: "absolute", top: 12, left: 12, zIndex: 10,
@@ -704,18 +733,51 @@ export default function NewTripScreen() {
             initialRegion={mapRegion}
             customMapStyle={VELO_MAP_STYLE}
           >
-            {pickupLat !== 0 && Marker && (
-              <Marker coordinate={{ latitude: pickupLat, longitude: pickupLng }} title="Pickup" pinColor="#22C55E" />
-            )}
-            {dropoffLat !== 0 && Marker && (
-              <Marker coordinate={{ latitude: dropoffLat, longitude: dropoffLng }} title="Dropoff" pinColor="#DC2626" />
-            )}
             {routePoints.length > 1 && Polyline && (
               <Polyline
                 coordinates={routePoints}
                 strokeColor="#2563EB"
                 strokeWidth={4}
               />
+            )}
+            {/* Pickup — filled origin dot (Uber-style) */}
+            {pickupLat !== 0 && Marker && (
+              <Marker
+                coordinate={{ latitude: pickupLat, longitude: pickupLng }}
+                title="Pickup"
+                anchor={{ x: 0.5, y: 0.5 }}
+                tracksViewChanges={false}
+              >
+                <View style={styles.originMarker}>
+                  <View style={styles.originDot} />
+                </View>
+              </Marker>
+            )}
+            {/* Dropoff — destination pin */}
+            {dropoffLat !== 0 && Marker && (
+              <Marker
+                coordinate={{ latitude: dropoffLat, longitude: dropoffLng }}
+                title="Dropoff"
+                anchor={{ x: 0.5, y: 1 }}
+                tracksViewChanges={false}
+              >
+                <View style={styles.destMarker}>
+                  <Ionicons name="location" size={18} color="#FFFFFF" />
+                </View>
+              </Marker>
+            )}
+            {/* ETA bubble pinned on the route, like Uber's "5 min" callout */}
+            {routeInfo && routePoints.length > 2 && Marker && (
+              <Marker
+                coordinate={routePoints[Math.floor(routePoints.length / 2)]}
+                anchor={{ x: 0.5, y: 1 }}
+                tracksViewChanges={false}
+              >
+                <View style={styles.etaBubble}>
+                  <Text style={styles.etaBubbleText}>{routeInfo.durationMinutes} min</Text>
+                  <View style={styles.etaBubbleTail} />
+                </View>
+              </Marker>
             )}
           </MapView>
         ) : (
