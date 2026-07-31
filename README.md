@@ -1,309 +1,180 @@
-# Bloom Monorepo Template
+# Velo
 
-A Turborepo monorepo template with a shared Convex backend and multiple frontend apps.
+Velo is a multi-role delivery operations platform for dispatch owners, riders, and customers. It combines live trip tracking, route planning, fleet management, payments, notifications, and delivery reporting in one Expo application backed by Convex.
 
-## Structure
+The app runs on Android, iOS, and the web from a shared React Native codebase.
 
+## Product experiences
+
+### Owners
+
+- Monitor operational metrics and active trips from a central dashboard
+- Create and dispatch deliveries with pickup and drop-off route previews
+- Track riders and deliveries on a live map
+- Manage riders, customers, delivery zones, and subscription plans
+- Review payments, performance reports, and notifications
+
+### Riders
+
+- View assigned and active deliveries
+- Navigate pickup and drop-off routes
+- Share live and background location updates
+- Update trip progress and delivery status
+- Review trip history, performance, profile, wallet, and payouts
+
+### Customers
+
+- Follow active deliveries in real time
+- Review current and previous orders
+- Save and manage delivery addresses
+- Receive delivery notifications and manage their profile
+
+## Technology
+
+| Area | Technology |
+| --- | --- |
+| Application | Expo 55, React Native 0.83, React 19, Expo Router |
+| Backend | Convex queries, mutations, actions, HTTP routes, and authentication |
+| Maps | Google Maps Platform and `react-native-maps` |
+| Motion | React Native Reanimated |
+| Payments | Paystack |
+| Messaging | Expo push notifications and Termii SMS |
+| Tooling | TypeScript, ESLint, Vitest, Turborepo, Yarn workspaces |
+
+## Repository structure
+
+```text
+.
+|-- apps/
+|   `-- default/              # Velo Expo application
+|       |-- app/              # Expo Router routes grouped by role
+|       |-- components/       # Shared UI, maps, modals, and navigation
+|       `-- lib/              # Theme, tracking, routing, and utility modules
+|-- packages/
+|   `-- backend/
+|       `-- convex/           # Schema and backend functions
+|-- assets/                   # Shared icons, splash artwork, and fonts
+|-- package.json              # Workspace scripts
+`-- turbo.json                # Monorepo task configuration
 ```
-├── .env                  # Environment variables (single source of truth)
-├── assets/               # Shared assets (images, fonts)
-│   ├── images/
-│   └── fonts/
-│
-├── apps/
-│   ├── default/          # Universal app (iOS, Android, Web)
-│   │   └── Uses React Native StyleSheet
-│   │
-│   └── web/              # Web-only app
-│       └── Uses Tailwind CSS + Framer Motion
-│
-├── packages/
-│   └── backend/          # Shared Convex backend
-│       └── convex/       # Schema, functions, auth
-│
-├── package.json          # Workspaces config
-└── turbo.json            # Turborepo tasks
-```
 
-## Getting Started
+## Prerequisites
 
-### 1. Install dependencies
+- Node.js 20 or newer
+- Yarn 1.22
+- A Convex project
+- An Expo account and EAS CLI for device builds
+- Google Maps Platform keys for production map builds
+
+The native app uses an Expo development build because it includes native maps, notifications, background location, and secure storage.
+
+## Local setup
+
+1. Install workspace dependencies:
+
+   ```bash
+   yarn install
+   ```
+
+2. Copy the environment template:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   On PowerShell:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+3. From `packages/backend`, connect or create the Convex development deployment:
+
+   ```bash
+   npx convex dev
+   ```
+
+4. Add the generated deployment name and URLs to `.env`.
+
+5. Start the backend and mobile app in separate terminals:
+
+   ```bash
+   yarn dev:backend
+   yarn dev:mobile
+   ```
+
+You can also run `yarn dev` from the repository root to start all workspace development tasks.
+
+## Environment configuration
+
+The root `.env` provides local CLI and build-time values:
+
+| Variable | Purpose |
+| --- | --- |
+| `CONVEX_DEPLOYMENT` | Convex development deployment identifier |
+| `EXPO_PUBLIC_CONVEX_URL` | Convex client connection URL |
+| `EXPO_PUBLIC_CONVEX_SITE_URL` | Convex HTTP actions URL |
+| `GOOGLE_MAPS_ANDROID_API_KEY` | Android Maps SDK key used during native builds |
+| `GOOGLE_MAPS_IOS_API_KEY` | iOS Maps SDK key used during native builds |
+| `EXPO_PUBLIC_ENABLE_PUSH` | Optional client flag that enables push-token registration |
+
+Backend secrets must be configured on the Convex deployment rather than committed to `.env`:
 
 ```bash
-bun install
+cd packages/backend
+npx convex env set GOOGLE_MAPS_API_KEY your-key
+npx convex env set PAYSTACK_SECRET_KEY your-key
+npx convex env set TERMII_API_KEY your-key
+npx convex env set TERMII_SENDER_ID Velo
 ```
 
-### 2. Set up Environment Variables
+Restrict native Google Maps keys by Android package/SHA-1 or iOS bundle identifier. Never expose the server-side Google Maps or Paystack secret keys through an `EXPO_PUBLIC_` variable.
 
-Create a `.env` file at the monorepo root with your Convex deployment:
+## Common commands
 
-```env
-# Convex Configuration
-CONVEX_DEPLOYMENT=dev:your-deployment-name
+Run these from the repository root:
 
-# Frontend URLs (used by both apps)
-EXPO_PUBLIC_CONVEX_URL=https://your-deployment.convex.cloud
-EXPO_PUBLIC_CONVEX_SITE_URL=https://your-deployment.convex.site
-```
+| Command | Description |
+| --- | --- |
+| `yarn dev` | Start all development tasks |
+| `yarn dev:backend` | Start Convex development |
+| `yarn dev:mobile` | Start the Expo development server |
+| `yarn build` | Run workspace build tasks |
+| `yarn lint` | Lint all workspaces |
+| `yarn typecheck` | Type-check all workspaces |
+| `yarn test` | Run workspace tests |
 
-> **First time setup?** Run `bunx convex dev` in `packages/backend/` to create a new Convex project. It will output the deployment name and URLs to use above.
-
-**How it works:**
-- **Convex backend**: Reads `CONVEX_DEPLOYMENT` via `--env-file ../../.env` flag
-- **Expo apps**: Load env vars from root using `@expo/env.load()` in metro.config.js
-
-### 3. Run the apps
-
-**Option A: Run everything with Turbo**
+Useful app-specific commands:
 
 ```bash
-bun run dev
+yarn workspace @bloom/mobile android
+yarn workspace @bloom/mobile ios
+yarn workspace @bloom/mobile web
+yarn workspace @bloom/mobile build:preview:android
+yarn workspace @bloom/mobile build:preview:ios
 ```
 
-**Option B: Run individually**
+## Architecture notes
+
+- Expo Router route groups under `apps/default/app` separate owner, rider, and customer navigation.
+- Convex Auth and role guards protect each role-specific experience.
+- Convex owns operational data including users, riders, customers, trips, notifications, wallets, payments, subscriptions, and delivery zones.
+- Native background tracking publishes rider location while an active delivery is in progress.
+- Map helpers provide geocoding, route geometry, distance, duration, and live marker updates.
+- The interface supports light and dark system themes and respects reduced-motion accessibility settings.
+
+## Quality checks
+
+Before opening a pull request, run:
 
 ```bash
-# Terminal 1: Backend
-cd packages/backend && bun run dev
-
-# Terminal 2: Default app (Expo universal)
-cd apps/default && bun run start
-
-# Terminal 3: Web app (port 3000)
-cd apps/web && bun run start
+yarn typecheck
+yarn test
+yarn lint
 ```
 
-## Apps
+For mobile end-to-end coverage, Maestro flows live in `.maestro/`.
 
-### Default (Universal)
+## Releases
 
-- **Location:** `apps/default/`
-- **Stack:** Expo + React Native + StyleSheet
-- **Platforms:** iOS, Android, Web
-- **Port:** 8081 (Expo default)
-
-Run: `cd apps/default && bun run start`
-
-### Web (Web-only)
-
-- **Location:** `apps/web/`
-- **Stack:** Expo Router + Tailwind CSS + Framer Motion
-- **Platforms:** Web only
-- **Port:** 3000
-
-Run: `cd apps/web && bun run start`
-
-## Shared Assets
-
-Assets are stored at the repository root in `assets/` and shared between all apps:
-
-```
-assets/
-├── images/
-│   ├── icon.png           # App icon (also used as favicon)
-│   ├── adaptive-icon.png  # Android adaptive icon
-│   └── splash-icon.png    # Splash screen icon
-└── fonts/
-    └── SpaceMono-Regular.ttf
-```
-
-### Referencing Assets
-
-**In app.json (Expo config):**
-```json
-{
-    "expo": {
-        "icon": "../../assets/images/icon.png"
-    }
-}
-```
-
-### Asset Loading in Code
-
-**Option A: Shared `assets/` folder with `require()` (recommended)**
-
-Works for both native and web apps. Use React Native's `Image` component:
-
-```tsx
-import { Image } from "react-native";
-const icon = require("../../assets/images/icon.png");
-
-<Image source={icon} style={{ width: 48, height: 48 }} />
-```
-
-This approach uses Metro's asset bundling, which works on all platforms.
-
-**Option B: `public/` folder for web-only apps**
-
-If your app is web-only and you prefer standard web conventions, you can use a `public/` folder:
-
-1. Create `apps/your-web-app/public/images/`
-2. Place assets there
-3. Reference via absolute paths:
-
-```tsx
-<img src="/images/icon.png" alt="Icon" />
-```
-
-**Note:** The `public/` folder only works for web builds. Native apps cannot access these files because they require assets to be bundled into the app binary at build time.
-
-## Shared Backend
-
-Both apps import from the same Convex backend using TypeScript path aliases:
-
-```typescript
-// In any app:
-import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
-```
-
-This is configured in each app's `tsconfig.json`:
-
-```json
-{
-    "compilerOptions": {
-        "paths": {
-            "@/convex/*": ["../../packages/backend/convex/*"]
-        }
-    }
-}
-```
-
-**No symlinks needed!** Just standard TypeScript path mapping.
-
-## Key Files
-
-| File                                   | Purpose                     |
-| -------------------------------------- | --------------------------- |
-| `.env`                                 | Environment variables       |
-| `assets/`                              | Shared images & fonts       |
-| `packages/backend/convex/schema.ts`    | Database schema             |
-| `packages/backend/convex/functions.ts` | Queries & mutations         |
-| `apps/default/app/_layout.tsx`         | Default app Convex provider |
-| `apps/web/app/_layout.tsx`             | Web app Convex provider     |
-
-## Styling Paradigms
-
-| App     | Styling                  | Why                                        |
-| ------- | ------------------------ | ------------------------------------------ |
-| Default | StyleSheet               | Native performance, works on all platforms |
-| Web     | Tailwind + Framer Motion | Full CSS ecosystem, advanced animations    |
-
-## Adding a New App
-
-1. Create folder in `apps/`
-2. Add `package.json` with workspace name
-3. Add `tsconfig.json` with path alias to backend
-4. Add `metro.config.js` with monorepo config
-5. Create `app/_layout.tsx` with ConvexProvider
-6. Reference shared assets via `../../assets/`
-
-## Environment Variables
-
-All environment variables live in a **single `.env` file at the monorepo root**. This is the single source of truth.
-
-| Variable                       | Purpose                                                                                                                                                                                                                          | Used By                |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `CONVEX_DEPLOYMENT`            | Identifies which Convex deployment to use                                                                                                                                                                                        | Backend (`convex dev`) |
-| `EXPO_PUBLIC_CONVEX_URL`       | Convex cloud URL for client connections                                                                                                                                                                                          | Apps (Metro bundler)   |
-| `EXPO_PUBLIC_CONVEX_SITE_URL`  | Convex HTTP actions URL                                                                                                                                                                                                          | Apps (Convex Auth)     |
-| `BLOOM_PROJECT_ENV`            | Set by Bloom. `"preview"` \| `"feature_branch"` \| `"published"` -- branch on this for environment-specific behaviour. You can override it locally for testing, but Bloom resets it on every sync, so don't rely on the override. | Backend (your code)    |
-| `SITE_URL`                     | Set by Bloom. Public site URL used for OAuth redirect callbacks.                                                                                                                                                                 | Backend (Convex Auth)  |
-
-**How each component reads the root `.env`:**
-
-- **packages/backend**: Uses `convex dev --env-file ../../.env`
-- **apps/default**: Metro config calls `require("@expo/env").load(monorepoRoot)`
-- **apps/web**: Metro config calls `require("@expo/env").load(monorepoRoot)`
-
-> **Note on backend env vars**: only `CONVEX_DEPLOYMENT` is read from the root
-> `.env` -- the `--env-file ../../.env` flag feeds the Convex CLI, not the
-> running functions. Backend env vars consumed by your code (`SITE_URL`,
-> `BLOOM_PROJECT_ENV`, plus anything you add) live on the Convex deployment
-> itself. Set them via `bunx convex env set NAME value` (or via the Convex
-> dashboard). The Bloom-managed ones (`SITE_URL`, `BLOOM_PROJECT_ENV`,
-> `BLOOM_TRUSTED_ORIGINS`) are populated automatically by Bloom -- you don't
-> need to touch them.
-
-### Type-safe backend env access
-
-Backend env vars are validated and typed via [`convex-env`](https://www.npmjs.com/package/convex-env)
-in `packages/backend/convex/env.ts`. That file is the single source of truth
-for which env vars the backend reads -- both ones you reference directly and
-ones third-party libraries read implicitly via `process.env`.
-
-Use it everywhere instead of `process.env`:
-
-```ts
-import { env } from "./env";
-
-if (env.BLOOM_PROJECT_ENV === "published") {
-    await sendRealEmail(user);
-} else {
-    console.log("[dry-run] would send email to", user.email);
-}
-```
-
-`BLOOM_PROJECT_ENV` is set automatically by Bloom -- you don't need to
-populate it. It reflects the deployment role of THIS Convex deployment
-(scoped to project + branch, not to any individual app) and transitions
-automatically as the role changes (`preview` → `published` on publish,
-`preview` → `feature_branch` for feature branches). Manual overrides are
-reset by the next Bloom sync.
-
-Add new env vars to the `fullSchema` in `convex/env.ts` rather than calling
-`process.env.X` directly -- a lint rule (`no-process-env`) bans the latter
-in `convex/`. The file contains commented examples for `string`, `number`,
-`boolean`, and union validators. If your env var is written async by an
-external system (analogous to how Bloom writes `BLOOM_PROJECT_ENV` /
-`SITE_URL`), add it to the `bloomManagedKeys` relaxation list so the
-backend boots cleanly while it's still being populated.
-
-## Dependency Management
-
-This monorepo uses **Bun workspaces** for dependency management.
-
-### How it works
-
-- Dependencies are declared in each package's `package.json`
-- Running `bun install` at the root installs all dependencies
-- Shared dependencies are hoisted to `node_modules/` at the root
-- Package-specific dependencies may be installed in `node_modules/.bun/`
-
-### Adding dependencies
-
-**To add a dependency to a specific workspace:**
-
-```bash
-# Navigate to the package directory
-cd apps/default
-bun add some-package
-
-# Or for dev dependencies
-bun add -D some-package
-```
-
-**To add a dependency to the root (shared tooling):**
-
-```bash
-# From root directory
-bun add -D turbo
-```
-
-### Workspace references
-
-To use one workspace package from another, use the `workspace:*` protocol:
-
-```json
-{
-  "dependencies": {
-    "@bloom/shared": "workspace:*"
-  }
-}
-```
-
-### Important notes
-
-- Always run `bun install` from the **root** after cloning
-- Each app must declare its own dependencies (don't rely on hoisting)
-- The `convex` package should be installed in both the backend and each app that uses it
+Changes are recorded in [CHANGELOG.md](./CHANGELOG.md). Expo Application Services configuration is located in `apps/default/eas.json`.
